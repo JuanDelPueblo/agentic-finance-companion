@@ -12,10 +12,11 @@ class Settings(BaseSettings):
 
     database_url: str
 
-    # Backend JWT Token Functionality
-    secret_key: SecretStr | None = None
-    algorithm: Literal["HS256"] = "HS256"
-    access_token_expire_min: int = 60
+    # Verify Clerk Sessions
+    clerk_jwt_key: str | None = None
+    clerk_issuer: str | None = None
+    clerk_authorized_parties: str = "http://localhost:5173"
+    
 
     plaid_client_id: str | None = None
     plaid_sandbox_secret: SecretStr | None = None
