@@ -113,7 +113,7 @@ async def get_available_cash(session: AsyncSession, user_id: UUID):
 
     # Pack it in pydantic schemas
     by_currency_schemas = []
-    for currency_code, accounts in accounts_by_currency.items():
+    for currency_code, accounts in sorted(accounts_by_currency.items()):
         known_balances = [balance for balance, _ in accounts if balance is not None]
         included_accounts = len(known_balances)
 
@@ -206,7 +206,7 @@ async def get_monthly_income(
             amount=sum(amounts, Decimal("0")),
             included_transactions=len(amounts),
         )
-        for currency_code, amounts in amounts_by_currency.items()
+        for currency_code, amounts in sorted(amounts_by_currency.items())
     ]
 
     return MonthlyAmountSummary(
@@ -263,7 +263,7 @@ async def get_monthly_spending(
     )
 
     by_currency_schemas = []
-    for currency_code, categories in spending_by_currency.items():
+    for currency_code, categories in sorted(spending_by_currency.items()):
         amounts = [
             amount for category_amounts in categories.values() for amount in category_amounts
         ]
@@ -336,14 +336,16 @@ async def get_category_breakdown(
     )
 
     by_currency_schemas = []
-    for currency_code, categories in spending_by_currency.items():
+    for currency_code, categories in sorted(spending_by_currency.items()):
         category_totals = {
             category: sum(amounts, Decimal("0")) for category, amounts in categories.items()
         }
         currency_total = sum(category_totals.values(), Decimal("0"))
 
         category_rows = []
-        for category, amount in category_totals.items():
+        # Largest category first; the name breaks ties so the order never depends on rows.
+        ordered = sorted(category_totals.items(), key=lambda pair: (-pair[1], pair[0] or ""))
+        for category, amount in ordered:
             share_percent = float(amount / currency_total * 100) if currency_total else None
             category_rows.append(
                 SpendingCategory(
