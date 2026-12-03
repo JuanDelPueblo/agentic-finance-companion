@@ -111,8 +111,8 @@ async def receive_webhook(payload: PlaidWebhook, session: Session) -> None:
         else:
             if code == "ERROR":
                 code = (payload.error or {}).get("error_code", "")
-            if status := CONNECTION_STATUS_FOR_CODE.get(code):
-                item.connection_status = status
+            if new_status := CONNECTION_STATUS_FOR_CODE.get(code):
+                item.connection_status = new_status
 
     event.processed_at = datetime.now(UTC)
     await session.commit()
