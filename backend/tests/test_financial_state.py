@@ -397,25 +397,9 @@ async def test_endpoint_returns_identical_bytes_on_repeated_calls(
     assert len(hashes) == 1
 
 
-# These engine functions list currencies (and categories) in database row order, which
-# has no ORDER BY, so the same data inserted in another order returns other bytes.
-UNSORTED_OUTPUT = pytest.mark.xfail(
-    strict=True, raises=AssertionError, reason="engine output follows unordered row order"
-)
-UNSORTED_ENDPOINTS = {
-    "available-cash",
-    "monthly-income",
-    "net-monthly-spending",
-    "category-breakdown",
-}
-
-
 @pytest.mark.parametrize(
     ("path", "params"),
-    [
-        pytest.param(path, params, marks=UNSORTED_OUTPUT if path in UNSORTED_ENDPOINTS else ())
-        for path, params in REPRO_ENDPOINTS
-    ],
+    REPRO_ENDPOINTS,
 )
 async def test_endpoint_output_does_not_depend_on_insert_order(
     client, session: AsyncSession, path: str, params: dict
