@@ -1,3 +1,4 @@
+import hashlib
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from itertools import count
@@ -48,6 +49,7 @@ async def add_account(
     available: str | None,
     currency: str | None = "USD",
     account_type: str = "depository",
+    current: str | None = None,
 ) -> Account:
     account = Account(
         item_id=item.item_id,
@@ -55,6 +57,7 @@ async def add_account(
         name="Checking",
         account_type=account_type,
         available_balance=None if available is None else Decimal(available),
+        current_balance=None if current is None else Decimal(current),
         currency_code=currency,
     )
     session.add(account)
@@ -69,6 +72,7 @@ async def add_transaction(
     posted: date,
     category: str | None = "INCOME",
     sync_state: str = "posted",
+    transaction_code: str | None = None,
 ) -> Transaction:
     transaction = Transaction(
         account_id=account.account_id,
@@ -77,6 +81,7 @@ async def add_transaction(
         posted_date=posted,
         category=category,
         sync_state=sync_state,
+        transaction_code=transaction_code,
     )
     session.add(transaction)
     await session.flush()
@@ -232,24 +237,6 @@ async def test_monthly_income_ignores_other_users(session: AsyncSession) -> None
     assert summary.by_currency == []
 
 
-async def test_financial_state_is_reproducible(session: AsyncSession) -> None:
-    user = await add_user(session)
-    item = await add_item(session, user, last_synced_at=datetime(2026, 11, 8, tzinfo=UTC))
-    account = await add_account(session, item, "321.09")
-    await add_transaction(session, account, "-42.42", date(2026, 11, 3))
-
-    first = (
-        await get_available_cash(session, user.user_id),
-        await get_monthly_income(session, user.user_id, date(2026, 11, 1)),
-    )
-    second = (
-        await get_available_cash(session, user.user_id),
-        await get_monthly_income(session, user.user_id, date(2026, 11, 1)),
-    )
-
-    assert [part.model_dump_json() for part in first] == [part.model_dump_json() for part in second]
-
-
 # Endpoints
 
 
@@ -331,3 +318,115 @@ async def test_monthly_income_endpoint_rejects_an_invalid_month(client) -> None:
     )
 
     assert response.status_code == 422
+
+
+# Reproducibility (report indicator 2.2): same data, same response bytes.
+
+# (key, sync day) for each Plaid item.
+REPRO_ITEMS = [("a", 8), ("b", 1)]
+# (key, item, account_type, currency, available, current)
+REPRO_ACCOUNTS = [
+    ("usd_checking", "a", "depository", "USD", "1250.75", "1300.00"),
+    ("usd_savings", "b", "depository", "USD", "5000.00", "5000.00"),
+    ("cad_checking", "b", "depository", "CAD", "410.20", "410.20"),
+    ("usd_card", "a", "credit", "USD", None, "820.40"),
+    ("cad_card", "b", "credit", "CAD", None, "150.00"),
+]
+# (account, amount, day in November 2026, category, sync_state, transaction_code)
+REPRO_TRANSACTIONS = [
+    ("usd_checking", "-3000.00", 1, "INCOME", "posted", None),
+    ("cad_checking", "-800.00", 2, "INCOME", "posted", None),
+    ("usd_checking", "1500.00", 3, "RENT_AND_UTILITIES", "posted", None),
+    ("usd_card", "120.50", 5, "FOOD_AND_DRINK", "posted", None),
+    ("usd_card", "45.20", 9, "FOOD_AND_DRINK", "posted", None),
+    ("usd_card", "89.99", 12, "GENERAL_MERCHANDISE", "posted", None),
+    ("usd_card", "-20.00", 14, "GENERAL_MERCHANDISE", "posted", "refund"),
+    ("usd_card", "99.00", 28, "ENTERTAINMENT", "pending", None),
+    ("usd_checking", "200.00", 20, "TRANSFER_OUT", "posted", None),
+    ("cad_card", "60.00", 7, "FOOD_AND_DRINK", "posted", None),
+    ("cad_card", "35.75", 18, "TRANSPORTATION", "posted", None),
+]
+
+REPRO_MONTH = {"month": "2026-11-15"}
+REPRO_ENDPOINTS = [
+    ("available-cash", {}),
+    ("monthly-income", REPRO_MONTH),
+    ("net-monthly-spending", REPRO_MONTH),
+    ("net-monthly-cashflow", REPRO_MONTH),
+    ("credit-balance-owed", {}),
+    ("category-breakdown", REPRO_MONTH),
+]
+
+
+async def seed_repro_data(session: AsyncSession, user: User, *, reverse: bool = False) -> None:
+    def ordered(rows):
+        return list(reversed(rows)) if reverse else rows
+
+    items = {
+        key: await add_item(session, user, last_synced_at=datetime(2026, 11, day, tzinfo=UTC))
+        for key, day in ordered(REPRO_ITEMS)
+    }
+    accounts = {
+        key: await add_account(
+            session, items[item], available, currency, account_type, current=current
+        )
+        for key, item, account_type, currency, available, current in ordered(REPRO_ACCOUNTS)
+    }
+    for account, amount, day, category, sync_state, code in ordered(REPRO_TRANSACTIONS):
+        await add_transaction(
+            session, accounts[account], amount, date(2026, 11, day), category, sync_state, code
+        )
+
+
+async def get_body_hash(http_client: AsyncClient, path: str, params: dict) -> str:
+    response = await http_client.get(f"/api/financial-state/{path}", params=params)
+    assert response.status_code == 200
+    assert response.json()["by_currency"]
+    return hashlib.sha256(response.content).hexdigest()
+
+
+@pytest.mark.parametrize(("path", "params"), REPRO_ENDPOINTS)
+async def test_endpoint_returns_identical_bytes_on_repeated_calls(
+    client, session: AsyncSession, path: str, params: dict
+) -> None:
+    http_client, user = client
+    await seed_repro_data(session, user)
+
+    hashes = {await get_body_hash(http_client, path, params) for _ in range(20)}
+
+    assert len(hashes) == 1
+
+
+# These engine functions list currencies (and categories) in database row order, which
+# has no ORDER BY, so the same data inserted in another order returns other bytes.
+UNSORTED_OUTPUT = pytest.mark.xfail(
+    strict=True, raises=AssertionError, reason="engine output follows unordered row order"
+)
+UNSORTED_ENDPOINTS = {
+    "available-cash",
+    "monthly-income",
+    "net-monthly-spending",
+    "category-breakdown",
+}
+
+
+@pytest.mark.parametrize(
+    ("path", "params"),
+    [
+        pytest.param(path, params, marks=UNSORTED_OUTPUT if path in UNSORTED_ENDPOINTS else ())
+        for path, params in REPRO_ENDPOINTS
+    ],
+)
+async def test_endpoint_output_does_not_depend_on_insert_order(
+    client, session: AsyncSession, path: str, params: dict
+) -> None:
+    http_client, user = client
+    other = await add_user(session)
+    await seed_repro_data(session, user)
+    await seed_repro_data(session, other, reverse=True)
+
+    first = await get_body_hash(http_client, path, params)
+    app.dependency_overrides[get_current_user_id] = lambda: other.user_id
+    second = await get_body_hash(http_client, path, params)
+
+    assert first == second
