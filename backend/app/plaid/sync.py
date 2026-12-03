@@ -11,6 +11,18 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models import Account, PlaidItem, Transaction
 from app.plaid.client import PlaidError, call, decrypt_token, encrypt_token, get_plaid
 
+# Plaid error codes and ITEM webhook codes that need the user to reconnect the bank.
+# "login_required": Link in update mode (with the item's access token) repairs the item.
+# "disconnected": the item is gone or consent was withdrawn, so the user links the bank anew.
+CONNECTION_STATUS_FOR_CODE = {
+    "ITEM_LOGIN_REQUIRED": "login_required",
+    "PENDING_EXPIRATION": "login_required",
+    "PENDING_DISCONNECT": "login_required",
+    "USER_ACCOUNT_REVOKED": "login_required",
+    "ITEM_NOT_FOUND": "disconnected",
+    "USER_PERMISSION_REVOKED": "disconnected",
+}
+
 
 async def link_item(
     session: AsyncSession, user_id: UUID, public_token: str, institution_name: str | None
@@ -45,8 +57,8 @@ async def sync_item(session: AsyncSession, item: PlaidItem) -> None:
         await _sync_transactions(session, item, access_token)
     except PlaidError as error:
         await session.rollback()
-        if error.code == "ITEM_LOGIN_REQUIRED":
-            item.connection_status = "login_required"
+        if status := CONNECTION_STATUS_FOR_CODE.get(error.code):
+            item.connection_status = status
             await session.commit()
         raise
     item.last_synced_at = datetime.now(UTC)
