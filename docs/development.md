@@ -45,6 +45,19 @@ then applies every Alembic migration. Each test rolls back its own changes.
 The frontend and end-to-end tests use simulated API responses and need no containers or
 credentials.
 
+## Deployment
+
+The app runs at <https://agf.uncoil.ing>. When every CI job passes on `main`, the
+`publish` job pushes two images to GHCR, `agentic-finance-backend` and
+`agentic-finance-frontend`, each tagged `main` and with the commit SHA. The server checks
+for a new `main` image every few minutes and redeploys. Each deploy runs
+`alembic upgrade head` before the backend starts, so a migration merged to `main` reaches
+the server's database.
+
+The production frontend image is `frontend/Dockerfile.prod`: it builds the app and serves
+it with nginx. On the server, requests under `/api` go to the backend and every other path
+goes to the frontend.
+
 ## Documentation site
 
 MkDocs reads `mkdocs.yml` and builds the pages in `docs/`. Run the same strict build
