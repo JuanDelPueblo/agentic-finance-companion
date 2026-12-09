@@ -157,6 +157,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/goals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Goals */
+        get: operations["list_goals_api_goals_get"];
+        put?: never;
+        /** Create Goal */
+        post: operations["create_goal_api_goals_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/goals/{goal_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Goal */
+        delete: operations["delete_goal_api_goals__goal_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -225,10 +260,76 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Plan
+         * @description Make a plan for the current month. If no valid plan can be made, return the last one,
+         *     marked as not updated, with the reason.
+         */
+        post: operations["create_plan_api_plans_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/plans/latest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Latest Plan */
+        get: operations["latest_plan_api_plans_latest_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** Allocation */
+        Allocation: {
+            /**
+             * Amount
+             * @description Two decimals, no symbol, e.g. "250.00".
+             */
+            amount: string;
+            /**
+             * Category
+             * @description One of allowed_categories.
+             */
+            category: string;
+            /**
+             * Goal
+             * @description For a SAVINGS allocation, the goal's exact name; otherwise null.
+             */
+            goal: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "essential" | "flexible" | "savings" | "debt";
+            /**
+             * Reason
+             * @description One plain-language sentence.
+             */
+            reason: string;
+        };
         /** AvailableCashForCurrency */
         AvailableCashForCurrency: {
             /** Amount */
@@ -292,6 +393,19 @@ export interface components {
             /** Unknown Currency Transactions */
             unknown_currency_transactions: number;
         };
+        /** CitedFigure */
+        CitedFigure: {
+            /**
+             * Field
+             * @description Path into the context, e.g. "history[2].spending".
+             */
+            field: string;
+            /**
+             * Value
+             * @description The value exactly as it appears at that path.
+             */
+            value: string;
+        };
         /** CreditBalanceOwedForCurrency */
         CreditBalanceOwedForCurrency: {
             /** Amount */
@@ -323,6 +437,44 @@ export interface components {
             institution_name?: string | null;
             /** Public Token */
             public_token: string;
+        };
+        /** Funding */
+        Funding: {
+            /**
+             * From Cash
+             * @description Money drawn from available cash, e.g. saved aid.
+             */
+            from_cash: string;
+            /**
+             * From Income
+             * @description Money from this month's expected income.
+             */
+            from_income: string;
+        };
+        /** GoalCreate */
+        GoalCreate: {
+            /** Name */
+            name: string;
+            /** Target Amount */
+            target_amount: number | string;
+            /** Target Date */
+            target_date?: string | null;
+        };
+        /** GoalOut */
+        GoalOut: {
+            /**
+             * Goal Id
+             * Format: uuid
+             */
+            goal_id: string;
+            /** Name */
+            name: string;
+            /** Status */
+            status: string;
+            /** Target Amount */
+            target_amount: string;
+            /** Target Date */
+            target_date: string | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -415,6 +567,47 @@ export interface components {
             webhook_code: string;
             /** Webhook Type */
             webhook_type: string;
+        };
+        /** PlanOut */
+        PlanOut: {
+            /** Allocations */
+            allocations: components["schemas"]["Allocation"][];
+            /** Cited Figures */
+            cited_figures: components["schemas"]["CitedFigure"][];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            funding: components["schemas"]["Funding"];
+            /**
+             * Month
+             * Format: date
+             */
+            month: string;
+            /**
+             * Plan Id
+             * Format: uuid
+             */
+            plan_id: string;
+            /** Summary */
+            summary: string;
+        };
+        /** PlanRequest */
+        PlanRequest: {
+            /**
+             * Note
+             * @description Optional, in the user's words, e.g. "I want to save for a trip".
+             */
+            note?: string | null;
+        };
+        /** PlanResponse */
+        PlanResponse: {
+            plan: components["schemas"]["PlanOut"];
+            /** Problem */
+            problem: string | null;
+            /** Updated */
+            updated: boolean;
         };
         /** SpendingCategory */
         SpendingCategory: {
@@ -737,6 +930,88 @@ export interface operations {
             };
         };
     };
+    list_goals_api_goals_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoalOut"][];
+                };
+            };
+        };
+    };
+    create_goal_api_goals_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GoalCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoalOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_goal_api_goals__goal_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                goal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     health_api_health_get: {
         parameters: {
             query?: never;
@@ -850,6 +1125,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_plan_api_plans_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PlanRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    latest_plan_api_plans_latest_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanOut"];
                 };
             };
         };
