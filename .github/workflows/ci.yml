@@ -196,3 +196,34 @@ jobs:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.3.3
       - run: uvx --with-requirements docs/requirements.txt mkdocs build --strict
+
+  # After every check passes on main, publish the production images to GHCR, tagged `main`
+  # and with the commit SHA. The VPS checks GHCR for a new `main` image and redeploys.
+  # Skipped jobs don't block this one; a failed or cancelled job does.
+  publish:
+    needs: [changes, backend, security, frontend, e2e, contract, docs]
+    if: >-
+      !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') &&
+      (needs.changes.outputs.backend == 'true' || needs.changes.outputs.frontend == 'true')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE_PREFIX: ghcr.io/juandelpueblo/agentic-finance
+      SOURCE: https://github.com/${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Log in to GHCR
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      - name: Build and push
+        run: |
+          build() {
+            docker build --label "org.opencontainers.image.source=$SOURCE" \
+              --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+              -t "$IMAGE_PREFIX-$1:main" -t "$IMAGE_PREFIX-$1:$GITHUB_SHA" "${@:2}"
+            docker push --all-tags "$IMAGE_PREFIX-$1"
+          }
+          build backend backend
+          build frontend -f frontend/Dockerfile.prod frontend
