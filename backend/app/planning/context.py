@@ -60,7 +60,9 @@ async def _month_history(session: AsyncSession, user_id: UUID, month: date) -> M
     )
 
 
-async def build_context(session: AsyncSession, user_id: UUID, today: date) -> PlanningContext:
+async def build_context(
+    session: AsyncSession, user_id: UUID, today: date, user_note: str | None = None
+) -> PlanningContext:
     month = today.replace(day=1)
     history_months = [month]
     for _ in range(HISTORY_MONTHS):
@@ -69,9 +71,12 @@ async def build_context(session: AsyncSession, user_id: UUID, today: date) -> Pl
 
     cash = await get_available_cash(session, user_id)
     owed = await get_credit_balance_owed(session, user_id)
-    available_cash = next(
-        (c.amount for c in cash.by_currency if c.currency_code == CURRENCY), None
-    ) or Decimal(0)
+    # An overdrawn balance counts as no cash: a plan can't draw on it.
+    available_cash = max(
+        next((c.amount for c in cash.by_currency if c.currency_code == CURRENCY), None)
+        or Decimal(0),
+        Decimal(0),
+    )
     credit_owed = next(
         (c.amount for c in owed.by_currency if c.currency_code == CURRENCY), None
     ) or Decimal(0)
@@ -79,6 +84,8 @@ async def build_context(session: AsyncSession, user_id: UUID, today: date) -> Pl
     last = history[-1]
     essential_minimums = [c for c in last.categories if c.category in ESSENTIAL_CATEGORIES]
     essential_total = sum((Decimal(c.amount) for c in essential_minimums), Decimal(0))
+    expected_income = min((Decimal(h.income) for h in history), default=Decimal(0))
+    shortfall = max(essential_total - expected_income - available_cash, Decimal(0))
     runway = (
         str((available_cash / essential_total).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP))
         if essential_total > 0
@@ -99,11 +106,14 @@ async def build_context(session: AsyncSession, user_id: UUID, today: date) -> Pl
         available_cash=money(available_cash),
         credit_balance_owed=money(credit_owed),
         history=history,
-        expected_income=min((h.income for h in history), key=Decimal),
+        expected_income=money(expected_income),
         essential_minimums=essential_minimums,
+        essential_total=money(essential_total),
+        shortfall=money(shortfall),
         runway_months=runway,
         allowed_categories=sorted(allowed),
         goals=[_goal_context(goal, month) for goal in goals],
+        user_note=user_note,
     )
 
 

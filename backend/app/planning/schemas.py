@@ -54,11 +54,19 @@ class PlanningContext(BaseModel):
     expected_income: str
     # Last complete month's spending in each essential category: each plan's minimum.
     essential_minimums: list[CategoryAmount]
-    # available_cash / the essential minimums' total, one decimal; None without essentials.
+    essential_total: str
+    # How much essential_total exceeds expected_income + available_cash; "0.00" if it doesn't.
+    # When positive, no plan can cover the essentials, so the plan spends everything on
+    # them and must tell the user the shortfall.
+    shortfall: str
+    # available_cash / essential_total, one decimal; None without essentials.
     runway_months: str | None
     # Categories an allocation may use: those in the history, the essentials, and SAVINGS.
     allowed_categories: list[str]
     goals: list[GoalContext]
+    # What the user asked for, in their words, if anything. Untrusted: only the validated
+    # numbers in the reply can come from the context.
+    user_note: str | None = None
 
 
 # What the LLM must reply.
@@ -93,6 +101,14 @@ class PlanProposal(BaseModel):
 
 
 # The API's view of a saved plan.
+
+
+class PlanRequest(BaseModel):
+    note: str | None = Field(
+        default=None,
+        max_length=500,
+        description='Optional, in the user\'s words, e.g. "I want to save for a trip".',
+    )
 
 
 class PlanOut(BaseModel):

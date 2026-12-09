@@ -81,6 +81,10 @@ def llm_replies(monkeypatch: pytest.MonkeyPatch, *, fail: bool) -> None:
     async def fake_generate(
         system: str, context: PlanningContext, output: type, validate: Any
     ) -> PlanProposal:
+        # A first reply that overspends, which the validator rejects and the planner saves.
+        overspent = recorded_reply(context).model_copy(deep=True)
+        overspent.allocations[1].amount = "900.00"
+        assert validate(overspent) != []
         if fail:
             raise LLMError("invalid_output", "No usable reply")
         proposal = recorded_reply(context)
@@ -97,7 +101,9 @@ async def test_a_plan_is_saved_with_its_snapshot_and_validation(
     await seed(session, user)
     llm_replies(monkeypatch, fail=False)
 
-    response = await client.post("/api/plans", headers=signed_in(user))
+    response = await client.post(
+        "/api/plans", headers=signed_in(user), json={"note": "I want to eat out less."}
+    )
 
     assert response.status_code == 200
     body = response.json()
@@ -106,13 +112,20 @@ async def test_a_plan_is_saved_with_its_snapshot_and_validation(
     plan = await session.get(Plan, body["plan"]["plan_id"])
     assert plan is not None and plan.status == "presented"
     state = await session.get(FinancialState, plan.state_id)
-    expected = await build_context(session, user.user_id, datetime.now(UTC).date())
+    note = "I want to eat out less."
+    expected = await build_context(session, user.user_id, datetime.now(UTC).date(), note)
     assert state is not None and state.input_hash == context_hash(expected)
     assert state.state_snapshot["expected_income"] == "0.00"  # Aid came only once.
-    validation = await session.scalar(
-        select(PlanValidation).where(PlanValidation.plan_id == plan.plan_id)
-    )
-    assert validation is not None and validation.passed
+    assert state.state_snapshot["user_note"] == note
+    validations = (
+        await session.execute(
+            select(Plan.status, PlanValidation.passed)
+            .join(PlanValidation, PlanValidation.plan_id == Plan.plan_id)
+            .where(Plan.state_id == state.state_id)
+        )
+    ).all()
+    # The overspending first reply is kept as evidence of the retry.
+    assert sorted(validations) == [("presented", True), ("rejected", False)]
     latest = await client.get("/api/plans/latest", headers=signed_in(user))
     assert latest.json()["plan_id"] == body["plan"]["plan_id"]
 
@@ -137,7 +150,7 @@ async def test_a_failed_plan_keeps_the_last_valid_one(
     assert body["updated"] is False
     assert body["problem"]
     assert body["plan"]["plan_id"] == first["plan"]["plan_id"]
-    presented = select(func.count()).select_from(Plan).where(Plan.user_id == user.user_id)
+    presented = select(func.count()).where(Plan.user_id == user.user_id, Plan.status == "presented")
     assert await session.scalar(presented) == 1
 
 

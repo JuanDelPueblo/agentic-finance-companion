@@ -767,6 +767,25 @@
         "title": "PlanOut",
         "type": "object"
       },
+      "PlanRequest": {
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional, in the user's words, e.g. \"I want to save for a trip\".",
+            "title": "Note"
+          }
+        },
+        "title": "PlanRequest",
+        "type": "object"
+      },
       "PlanResponse": {
         "properties": {
           "plan": {
@@ -1620,6 +1639,23 @@
       "post": {
         "description": "Make a plan for the current month. If no valid plan can be made, return the last one,\nmarked as not updated, with the reason.",
         "operationId": "create_plan_api_plans_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/PlanRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "content": {
@@ -1630,6 +1666,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "security": [

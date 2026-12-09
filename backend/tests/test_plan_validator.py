@@ -33,6 +33,8 @@ CONTEXT = PlanningContext(
     ],
     expected_income="0.00",
     essential_minimums=[CategoryAmount(category="RENT_AND_UTILITIES", amount="600.00")],
+    essential_total="600.00",
+    shortfall="0.00",
     runway_months="5.0",
     allowed_categories=["FOOD_AND_DRINK", "LOAN_PAYMENTS", "RENT_AND_UTILITIES", "SAVINGS"],
     goals=[
@@ -64,8 +66,8 @@ def valid_plan() -> dict[str, Any]:
     }  # fmt: skip
 
 
-def check(plan: dict[str, Any]) -> list[str]:
-    return validate_plan(PlanProposal.model_validate(plan), CONTEXT)
+def check(plan: dict[str, Any], context: PlanningContext = CONTEXT) -> list[str]:
+    return validate_plan(PlanProposal.model_validate(plan), context)
 
 
 def test_a_valid_plan_passes() -> None:
@@ -129,8 +131,64 @@ def broken(path: str, value: Any) -> dict[str, Any]:
             "$812.40",
             id="uncited dollar amount",
         ),
+        pytest.param(
+            broken("allocations.1.reason", "Down from $350.00."),
+            "allocations[1].reason mentions $350.00",
+            id="uncited dollar amount in a reason",
+        ),
     ],
 )
 def test_a_plan_that_breaks_a_rule_is_rejected(plan: dict[str, Any], expected: str) -> None:
     problems = check(plan)
     assert any(expected in problem for problem in problems), problems
+
+
+# The same student with only $400.00 left: rent ($600.00) can't be covered.
+SHORT = CONTEXT.model_copy(
+    update={"available_cash": "400.00", "shortfall": "200.00", "runway_months": "0.7"}
+)
+
+
+def shortfall_plan() -> dict[str, Any]:
+    return {
+        "funding": {"from_income": "0.00", "from_cash": "400.00"},
+        "allocations": [
+            {"category": "RENT_AND_UTILITIES", "kind": "essential", "amount": "400.00",
+             "reason": "All of your cash goes to rent.", "goal": None},
+        ],
+        "summary": "Rent costs $200.00 more than you have. The financial aid office can help.",
+        "cited_figures": [{"field": "shortfall", "value": "200.00"}],
+    }  # fmt: skip
+
+
+def test_a_plan_that_spends_everything_on_essentials_passes_when_they_cant_be_covered() -> None:
+    assert check(shortfall_plan(), SHORT) == []
+
+
+@pytest.mark.parametrize(
+    ("change", "expected"),
+    [
+        pytest.param(
+            {"funding": {"from_income": "0.00", "from_cash": "300.00"}},
+            "fund the plan with all of it",
+            id="money left unused",
+        ),
+        pytest.param({"cited_figures": []}, "cite it as", id="shortfall not told"),
+    ],
+)
+def test_a_shortfall_plan_must_use_all_the_money_and_say_so(
+    change: dict[str, Any], expected: str
+) -> None:
+    problems = check(shortfall_plan() | change, SHORT)
+    assert any(expected in problem for problem in problems), problems
+
+
+def test_a_shortfall_plan_may_not_fund_flexible_spending() -> None:
+    plan = shortfall_plan()
+    plan["allocations"] = [
+        plan["allocations"][0] | {"amount": "300.00"},
+        {"category": "FOOD_AND_DRINK", "kind": "flexible", "amount": "100.00",
+         "reason": "Food.", "goal": None},
+    ]  # fmt: skip
+    problems = check(plan, SHORT)
+    assert any("allocate only to the categories" in problem for problem in problems), problems

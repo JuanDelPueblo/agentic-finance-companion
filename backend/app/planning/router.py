@@ -1,7 +1,7 @@
 import logging
 from datetime import UTC, date, datetime
 from typing import Annotated
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import anthropic
 import openai
@@ -15,7 +15,7 @@ from app.llm import DEFAULT_MODELS, LLMError, generate
 from app.models import FinancialState, Plan, PlanValidation
 from app.planning.context import CONTEXT_VERSION, build_context, context_hash
 from app.planning.prompt import PLANNER_PROMPT
-from app.planning.schemas import PlanOut, PlanProposal, PlanResponse
+from app.planning.schemas import PlanOut, PlanProposal, PlanRequest, PlanResponse
 from app.planning.validator import VALIDATOR_VERSION, validate_plan
 
 logger = logging.getLogger(__name__)
@@ -33,10 +33,13 @@ PROBLEMS = {
 
 
 @router.post("")
-async def create_plan(user_id: CurrentUserId, session: Session) -> PlanResponse:
+async def create_plan(
+    user_id: CurrentUserId, session: Session, body: PlanRequest | None = None
+) -> PlanResponse:
     """Make a plan for the current month. If no valid plan can be made, return the last one,
     marked as not updated, with the reason."""
-    context = await build_context(session, user_id, datetime.now(UTC).date())
+    note = body.note if body else None
+    context = await build_context(session, user_id, datetime.now(UTC).date(), note)
     state = FinancialState(
         user_id=user_id,
         input_hash=context_hash(context),
@@ -46,11 +49,13 @@ async def create_plan(user_id: CurrentUserId, session: Session) -> PlanResponse:
     session.add(state)
     await session.commit()
 
-    attempts: list[list[str]] = []
+    # Every reply that parsed, with its violations. Rejected ones are saved below, so the
+    # report can count retries. (Replies that didn't match the schema never get here.)
+    attempts: list[tuple[PlanProposal, list[str]]] = []
 
     def validate(proposal: PlanProposal) -> list[str]:
         problems = validate_plan(proposal, context)
-        attempts.append(problems)
+        attempts.append((proposal, problems))
         return problems
 
     try:
@@ -62,12 +67,11 @@ async def create_plan(user_id: CurrentUserId, session: Session) -> PlanResponse:
         reason = "unavailable"
     else:
         reason = None
-    logger.info(
-        "Plan attempts=%d violations_per_attempt=%s result=%s",
-        len(attempts),
-        [len(problems) for problems in attempts],
-        reason or "presented",
-    )
+    model_name = _model_name()
+    for rejected, problems in attempts:
+        if problems:
+            _save_plan(session, user_id, state, context.month, rejected, model_name, problems)
+    await session.commit()
 
     if reason is not None:
         previous = await _latest_plan(session, user_id)
@@ -75,28 +79,46 @@ async def create_plan(user_id: CurrentUserId, session: Session) -> PlanResponse:
             raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, PROBLEMS[reason])
         return PlanResponse(updated=False, problem=PROBLEMS[reason], plan=previous)
 
-    settings = Settings()
-    plan = Plan(
-        user_id=user_id,
-        state_id=state.state_id,
-        trigger_reason="requested",
-        plan_body={"month": context.month.isoformat(), **proposal.model_dump(mode="json")},
-        model_name=settings.llm_model or DEFAULT_MODELS[settings.llm_provider],
-        status="presented",
-    )
-    session.add(plan)
-    await session.flush()
-    session.add(
-        PlanValidation(
-            plan_id=plan.plan_id,
-            passed=True,
-            violations=[],
-            validator_version=VALIDATOR_VERSION,
-        )
-    )
+    plan = _save_plan(session, user_id, state, context.month, proposal, model_name, [])
     await session.commit()
     await session.refresh(plan)
     return PlanResponse(updated=True, problem=None, plan=_plan_out(plan))
+
+
+def _model_name() -> str:
+    settings = Settings()
+    return settings.llm_model or DEFAULT_MODELS[settings.llm_provider]
+
+
+def _save_plan(
+    session: AsyncSession,
+    user_id: UUID,
+    state: FinancialState,
+    month: date,
+    proposal: PlanProposal,
+    model_name: str,
+    problems: list[str],
+) -> Plan:
+    """Add a plan and its validation: "presented" if it passed, "rejected" if not."""
+    plan = Plan(
+        plan_id=uuid4(),
+        user_id=user_id,
+        state_id=state.state_id,
+        trigger_reason="requested",
+        plan_body={"month": month.isoformat(), **proposal.model_dump(mode="json")},
+        model_name=model_name,
+        status="rejected" if problems else "presented",
+    )
+    session.add(plan)
+    session.add(
+        PlanValidation(
+            plan_id=plan.plan_id,
+            passed=not problems,
+            violations=problems,
+            validator_version=VALIDATOR_VERSION,
+        )
+    )
+    return plan
 
 
 @router.get("/latest")

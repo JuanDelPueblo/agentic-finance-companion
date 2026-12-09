@@ -72,21 +72,40 @@ def validate_plan(proposal: PlanProposal, context: PlanningContext) -> list[str]
             elif allocation.goal not in goal_names:
                 problems.append(f"{where}.goal {allocation.goal!r} is not one of the goals.")
 
-    # Essentials: never planned below what they cost last month.
-    for minimum in context.essential_minimums:
-        planned = sum(
-            (
-                value
-                for allocation, value in zip(proposal.allocations, allocated, strict=True)
-                if allocation.category == minimum.category and value is not None
-            ),
-            Decimal(0),
-        )
-        if planned < Decimal(minimum.amount):
+    # Essentials: never planned below what they cost last month, unless that's impossible.
+    essential_categories = {m.category for m in context.essential_minimums}
+    if Decimal(context.shortfall) > 0:
+        # Every dollar available goes to the essentials, and the user is told the gap.
+        available = Decimal(context.expected_income) + Decimal(context.available_cash)
+        funded = None if from_income is None or from_cash is None else from_income + from_cash
+        if funded is not None and funded != available:
             problems.append(
-                f"{minimum.category} gets {planned}, but it cost {minimum.amount} last month; "
-                "plan at least that much."
+                f"The essentials cost {context.shortfall} more than the money available, so "
+                f"fund the plan with all of it: expected_income + available_cash = {available}."
             )
+        for i, allocation in enumerate(proposal.allocations):
+            if allocation.category not in essential_categories:
+                problems.append(
+                    f"allocations[{i}]: while there is a shortfall, allocate only to the "
+                    "categories in essential_minimums."
+                )
+        if not any(figure.field == "shortfall" for figure in proposal.cited_figures):
+            problems.append('Tell the user about the shortfall and cite it as "shortfall".')
+    else:
+        for minimum in context.essential_minimums:
+            planned = sum(
+                (
+                    value
+                    for allocation, value in zip(proposal.allocations, allocated, strict=True)
+                    if allocation.category == minimum.category and value is not None
+                ),
+                Decimal(0),
+            )
+            if planned < Decimal(minimum.amount):
+                problems.append(
+                    f"{minimum.category} gets {planned}, but it cost {minimum.amount} last "
+                    "month; plan at least that much."
+                )
 
     # Traceability (indicator 4.1): cited figures are real, and the summary cites them.
     snapshot = context.model_dump(mode="json")
@@ -104,13 +123,18 @@ def validate_plan(proposal: PlanProposal, context: PlanningContext) -> list[str]
         number = _decimal(figure.value)
         if number is not None:
             traceable.add(number)
-    for text in DOLLAR_AMOUNT.findall(proposal.summary):
-        number = _decimal(text.replace(",", ""))
-        if number is None or number not in traceable:
-            problems.append(
-                f"The summary mentions ${text}, which is neither an amount in the plan nor "
-                "a cited figure. Cite it in cited_figures or remove it."
-            )
+    # Only "$"-prefixed amounts are found; the prompt asks for every amount to be written so.
+    texts = [("The summary", proposal.summary)] + [
+        (f"allocations[{i}].reason", a.reason) for i, a in enumerate(proposal.allocations)
+    ]
+    for where, text in texts:
+        for found in DOLLAR_AMOUNT.findall(text):
+            number = _decimal(found.replace(",", ""))
+            if number is None or number not in traceable:
+                problems.append(
+                    f"{where} mentions ${found}, which is neither an amount in the plan nor "
+                    "a cited figure. Cite it in cited_figures or remove it."
+                )
 
     return problems
 

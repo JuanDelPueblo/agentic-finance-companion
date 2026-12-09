@@ -593,6 +593,14 @@ export interface components {
             /** Summary */
             summary: string;
         };
+        /** PlanRequest */
+        PlanRequest: {
+            /**
+             * Note
+             * @description Optional, in the user's words, e.g. "I want to save for a trip".
+             */
+            note?: string | null;
+        };
         /** PlanResponse */
         PlanResponse: {
             plan: components["schemas"]["PlanOut"];
@@ -1128,7 +1136,11 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PlanRequest"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -1137,6 +1149,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlanResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

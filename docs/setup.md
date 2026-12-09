@@ -93,7 +93,7 @@ user sees it.
 
 | Endpoint | What it does |
 |---|---|
-| `POST /api/plans` | Makes a plan for the current month. Needs `ANTHROPIC_API_KEY` (or `OPENAI_API_KEY` with `LLM_PROVIDER=openai`). |
+| `POST /api/plans` | Makes a plan for the current month. Optional body: `{"note": "..."}`, the user's request in their own words (up to 500 characters). Needs `ANTHROPIC_API_KEY` (or `OPENAI_API_KEY` with `LLM_PROVIDER=openai`). |
 | `GET /api/plans/latest` | Returns the user's most recent plan. |
 | `POST /api/goals` | Adds a savings goal: a name, a target amount, and an optional target date. |
 | `GET /api/goals` | Lists the user's goals. |
@@ -111,7 +111,8 @@ How a plan is made (`backend/app/planning/`):
     - **expected income:** the lowest of those 3 months, so aid that arrives once a semester
       isn't counted again in later months;
     - **essential minimums:** last month's loan payments and rent and utilities;
-    - **runway:** how many months available cash covers those essentials.
+    - **runway:** how many months available cash covers those essentials;
+    - **shortfall:** how much those essentials exceed expected income plus cash, if they do.
 
     The backend saves this context and its SHA-256 hash in `financial_states`.
 
@@ -125,11 +126,15 @@ How a plan is made (`backend/app/planning/`):
     - the funding fits expected income and available cash;
     - the allocations add up to the funding;
     - categories and goals exist;
-    - essentials aren't cut below last month;
-    - every dollar amount in the summary is in the plan or cited from the context.
+    - essentials aren't cut below last month. If there is a shortfall, the plan must instead
+      spend all the money on essentials and cite the shortfall;
+    - every `$` amount in the summary and in each allocation's reason is in the plan or
+      cited from the context.
 
     If anything fails, the LLM is asked again with the problems listed, up to twice.
 
-4. A plan that passes is saved with status `presented`, with a `plan_validations` row. If
+4. A plan that passes is saved with status `presented`. Each reply that failed a check is
+   saved with status `rejected`, so retries can be counted. Every saved plan has a
+   `plan_validations` row with its violations. If
    no plan passes, or the LLM can't be reached, the endpoint returns the last valid plan
    with `updated: false` and the reason. If there is no earlier plan, it returns 503.
