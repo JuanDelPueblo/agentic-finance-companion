@@ -84,3 +84,52 @@ a link token, and the backend then saves the bank connection.
 | `POST /api/plaid/link-token` | Creates a link token. To reconnect a broken bank connection, send its `item_id`. |
 | `POST /api/plaid/exchange` | Saves the bank connection from Plaid Link and imports its accounts and transactions. |
 | `POST /api/plaid/webhook` | Receives updates from Plaid. Imports new transactions and records connections that need a new sign-in. Rejects with 401 any request without a valid Plaid signature (the `Plaid-Verification` header) made in the last 5 minutes for that exact body. |
+
+## Plans and goals
+
+A plan covers the current month. The backend computes the user's finances, the LLM
+proposes how to split the month's money, and the backend checks the proposal before the
+user sees it.
+
+| Endpoint | What it does |
+|---|---|
+| `POST /api/plans` | Makes a plan for the current month. Needs `ANTHROPIC_API_KEY` (or `OPENAI_API_KEY` with `LLM_PROVIDER=openai`). |
+| `GET /api/plans/latest` | Returns the user's most recent plan. |
+| `POST /api/goals` | Adds a savings goal: a name, a target amount, and an optional target date. |
+| `GET /api/goals` | Lists the user's goals. |
+| `DELETE /api/goals/{goal_id}` | Removes a goal. |
+
+How a plan is made (`backend/app/planning/`):
+
+1. `context.py` builds what the LLM sees from the financial-state engine. It uses only
+   USD amounts and never includes account IDs or tokens. It has:
+    - available cash and credit owed;
+    - income, spending, and spending by category for the last 3 complete months;
+    - the user's goals.
+
+    It also computes:
+    - **expected income:** the lowest of those 3 months, so aid that arrives once a semester
+      isn't counted again in later months;
+    - **essential minimums:** last month's loan payments and rent and utilities;
+    - **runway:** how many months available cash covers those essentials.
+
+    The backend saves this context and its SHA-256 hash in `financial_states`.
+
+2. The LLM replies with a `PlanProposal` (`schemas.py`):
+    - funding, split between income and cash;
+    - one allocation per category;
+    - a summary;
+    - the context figures the summary cites.
+
+3. `validator.py` checks the proposal:
+    - the funding fits expected income and available cash;
+    - the allocations add up to the funding;
+    - categories and goals exist;
+    - essentials aren't cut below last month;
+    - every dollar amount in the summary is in the plan or cited from the context.
+
+    If anything fails, the LLM is asked again with the problems listed, up to twice.
+
+4. A plan that passes is saved with status `presented`, with a `plan_validations` row. If
+   no plan passes, or the LLM can't be reached, the endpoint returns the last valid plan
+   with `updated: false` and the reason. If there is no earlier plan, it returns 503.
