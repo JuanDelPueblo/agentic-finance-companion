@@ -98,7 +98,8 @@ jobs:
           enable-cache: true
       # Ignored advisories have no fixed version and do not affect this app:
       # PYSEC-2026-4298 (python-jose): needs an asymmetric public key reused as the HMAC
-      #   key; the app only verifies HS256 tokens with its private SECRET_KEY.
+      #   key; every decode pins its algorithm: HS256 with the private SECRET_KEY for login
+      #   tokens, ES256 with Plaid's public key for webhook signatures.
       # PYSEC-2026-1325 (ecdsa, via python-jose): timing leak when signing with ECDSA;
       #   the app never signs with ECDSA.
       - name: Audit dependencies

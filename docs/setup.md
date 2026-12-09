@@ -83,4 +83,4 @@ a link token, and the backend then saves the bank connection.
 |---|---|
 | `POST /api/plaid/link-token` | Creates a link token. To reconnect a broken bank connection, send its `item_id`. |
 | `POST /api/plaid/exchange` | Saves the bank connection from Plaid Link and imports its accounts and transactions. |
-| `POST /api/plaid/webhook` | Receives updates from Plaid. Imports new transactions and records connections that need a new sign-in. |
+| `POST /api/plaid/webhook` | Receives updates from Plaid. Imports new transactions and records connections that need a new sign-in. Rejects with 401 any request without a valid Plaid signature (the `Plaid-Verification` header) made in the last 5 minutes for that exact body. |

@@ -16,6 +16,7 @@ from app.dependencies import get_current_user_id
 from app.models import PlaidItem, WebhookEvent
 from app.plaid.client import call, decrypt_token, get_plaid
 from app.plaid.sync import CONNECTION_STATUS_FOR_CODE, link_item, sync_item
+from app.plaid.webhook_verification import verify_plaid_webhook
 
 router = APIRouter(prefix="/api/plaid", tags=["plaid"])
 
@@ -89,7 +90,11 @@ async def exchange_public_token(
     )
 
 
-@router.post("/webhook", status_code=status.HTTP_204_NO_CONTENT)
+@router.post(
+    "/webhook",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(verify_plaid_webhook)],
+)
 async def receive_webhook(payload: PlaidWebhook, session: Session) -> None:
     item = await session.scalar(
         select(PlaidItem).where(PlaidItem.plaid_item_ref == payload.item_id)
