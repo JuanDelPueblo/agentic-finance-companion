@@ -62,6 +62,7 @@ def valid_plan() -> dict[str, Any]:
         ],
         "summary": "No income is expected this month, so the plan uses $1,000.00 of your "
         "$3000.00 in savings. Rent stays at $600.00 and $100.00 goes to spring books.",
+        "reply": "",
         "cited_figures": [{"field": "available_cash", "value": "3000.00"}],
     }  # fmt: skip
 
@@ -136,11 +137,21 @@ def broken(path: str, value: Any) -> dict[str, Any]:
             "allocations[1].reason mentions $350.00",
             id="uncited dollar amount in a reason",
         ),
+        pytest.param(
+            broken("reply", "Saved for your trip."), 'reply must be ""', id="reply to no note"
+        ),
     ],
 )
 def test_a_plan_that_breaks_a_rule_is_rejected(plan: dict[str, Any], expected: str) -> None:
     problems = check(plan)
     assert any(expected in problem for problem in problems), problems
+
+
+def test_a_reply_to_a_note_may_only_mention_traceable_amounts() -> None:
+    noted = CONTEXT.model_copy(update={"user_note": "Can I spend more on food?"})
+    assert check(broken("reply", "Food stays at $300.00."), noted) == []
+    problems = check(broken("reply", "Food can go up to $450.00."), noted)
+    assert any("The reply mentions $450.00" in problem for problem in problems), problems
 
 
 # The same student with only $400.00 left: rent ($600.00) can't be covered.
@@ -157,6 +168,7 @@ def shortfall_plan() -> dict[str, Any]:
              "reason": "All of your cash goes to rent.", "goal": None},
         ],
         "summary": "Rent costs $200.00 more than you have. The financial aid office can help.",
+        "reply": "",
         "cited_figures": [{"field": "shortfall", "value": "200.00"}],
     }  # fmt: skip
 

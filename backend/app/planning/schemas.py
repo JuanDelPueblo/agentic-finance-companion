@@ -81,7 +81,7 @@ class Allocation(BaseModel):
     category: str = Field(description="One of allowed_categories.")
     kind: AllocationKind
     amount: str = Field(description='Two decimals, no symbol, e.g. "250.00".')
-    reason: str = Field(description="One plain-language sentence.")
+    reason: str = Field(description="A short plain-language phrase.")
     # Required but nullable: OpenAI's strict structured output needs every field required.
     goal: str | None = Field(
         description="For a SAVINGS allocation, the goal's exact name; otherwise null."
@@ -97,6 +97,7 @@ class PlanProposal(BaseModel):
     funding: Funding
     allocations: list[Allocation]
     summary: str = Field(description="The explanation shown to the user.")
+    reply: str = Field(description='The answer to user_note; "" when there is no note.')
     cited_figures: list[CitedFigure]
 
 
@@ -118,6 +119,7 @@ class PlanOut(BaseModel):
     funding: Funding
     allocations: list[Allocation]
     summary: str
+    reply: str
     cited_figures: list[CitedFigure]
 
 

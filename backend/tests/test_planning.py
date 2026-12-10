@@ -52,6 +52,7 @@ def recorded_reply(context: PlanningContext) -> PlanProposal:
             ],
             "summary": f"No income is expected, so $800.00 of your ${context.available_cash} "
             "in cash covers rent and food.",
+            "reply": "",
             "cited_figures": [{"field": "available_cash", "value": context.available_cash}],
         }
     )  # fmt: skip
