@@ -12,7 +12,7 @@ from typing import Any
 from app.planning.schemas import SAVINGS, PlanningContext, PlanProposal
 
 # Bump when a rule changes, so stored validations say which rules they used.
-VALIDATOR_VERSION = "1"
+VALIDATOR_VERSION = "2"
 
 MONEY = re.compile(r"^\d+\.\d{2}$")
 # A dollar amount in the summary: "$1,234.50", "$ 80", "$61,569".
@@ -107,6 +107,9 @@ def validate_plan(proposal: PlanProposal, context: PlanningContext) -> list[str]
                     "month; plan at least that much."
                 )
 
+    if not context.user_note and proposal.reply:
+        problems.append('There is no user_note, so reply must be "".')
+
     # Traceability (indicator 4.1): cited figures are real, and the summary cites them.
     snapshot = context.model_dump(mode="json")
     traceable = {v for v in (from_income, from_cash, *allocated) if v is not None}
@@ -124,7 +127,7 @@ def validate_plan(proposal: PlanProposal, context: PlanningContext) -> list[str]
         if number is not None:
             traceable.add(number)
     # Only "$"-prefixed amounts are found; the prompt asks for every amount to be written so.
-    texts = [("The summary", proposal.summary)] + [
+    texts = [("The summary", proposal.summary), ("The reply", proposal.reply)] + [
         (f"allocations[{i}].reason", a.reason) for i, a in enumerate(proposal.allocations)
     ]
     for where, text in texts:

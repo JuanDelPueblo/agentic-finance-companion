@@ -326,7 +326,7 @@ export interface components {
             kind: "essential" | "flexible" | "savings" | "debt";
             /**
              * Reason
-             * @description One plain-language sentence.
+             * @description A short plain-language phrase.
              */
             reason: string;
         };
@@ -590,6 +590,8 @@ export interface components {
              * Format: uuid
              */
             plan_id: string;
+            /** Reply */
+            reply: string;
             /** Summary */
             summary: string;
         };

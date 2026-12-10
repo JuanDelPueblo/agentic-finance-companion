@@ -142,6 +142,7 @@ async def _latest_plan(session: AsyncSession, user_id: UUID) -> PlanOut | None:
 def _plan_out(plan: Plan) -> PlanOut:
     body = dict(plan.plan_body)
     month = date.fromisoformat(body.pop("month"))
+    body.setdefault("reply", "")  # Plans saved before replies existed.
     proposal = PlanProposal.model_validate(body)
     return PlanOut(
         plan_id=plan.plan_id,

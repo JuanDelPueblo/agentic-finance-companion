@@ -36,7 +36,7 @@
             "type": "string"
           },
           "reason": {
-            "description": "One plain-language sentence.",
+            "description": "A short plain-language phrase.",
             "title": "Reason",
             "type": "string"
           }
@@ -750,6 +750,10 @@
             "title": "Plan Id",
             "type": "string"
           },
+          "reply": {
+            "title": "Reply",
+            "type": "string"
+          },
           "summary": {
             "title": "Summary",
             "type": "string"
@@ -762,6 +766,7 @@
           "funding",
           "allocations",
           "summary",
+          "reply",
           "cited_figures"
         ],
         "title": "PlanOut",
