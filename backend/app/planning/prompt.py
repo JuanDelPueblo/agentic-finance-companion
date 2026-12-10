@@ -40,8 +40,8 @@ words: "savings" instead of "available cash", "income" instead of "expected inco
 every dollar amount with a dollar sign and thousands commas, e.g. $1,250.00.
 - `summary`: 2 or 3 short sentences. Start with how much the user can spend this month \
 and where the money comes from. Then give the one or two changes that matter most and \
-why. Don't list every category, because the allocations show them. Say how long savings \
-would last in rounded words, e.g. "about two years".
+why. Don't list every category, because the allocations show them. Don't say how long \
+savings or cash will last, because the app shows that.
 - `reply`: "" when there is no user_note. Otherwise 1 or 2 short sentences that answer \
 the note: what the plan did about it, or that it can't help with it and who can.
 - `reason`: a short phrase per allocation, e.g. "Same as last month." or "Cut back \
