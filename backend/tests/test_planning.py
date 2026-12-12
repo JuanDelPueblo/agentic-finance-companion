@@ -1,14 +1,16 @@
 from collections.abc import AsyncIterator
 from datetime import UTC, date, datetime
-from typing import Any
+from typing import Annotated, Any
 
 import pytest
+from fastapi import Depends, HTTPException
+from fastapi.security import HTTPAuthorizationCredentials
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.auth.clerk import bearer_scheme, verified_clerk_user_id
 from app.core.db import get_session, get_settings
-from app.core.security import create_access_token
 from app.llm import LLMError
 from app.main import app
 from app.models import FinancialState, PlaidItem, Plan, PlanValidation, User
@@ -58,24 +60,32 @@ def recorded_reply(context: PlanningContext) -> PlanProposal:
     )  # fmt: skip
 
 
+def session_subject_for_test(
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)],
+) -> str:
+    """Resolve a test bearer value while exercising the real user lookup."""
+    if credentials is None:
+        raise HTTPException(status_code=401)
+    return credentials.credentials
+
+
 @pytest.fixture
 async def client(
     session: AsyncSession, database_url: str, monkeypatch: pytest.MonkeyPatch
 ) -> AsyncIterator[AsyncClient]:
     monkeypatch.setenv("DATABASE_URL", database_url)
-    monkeypatch.setenv("SECRET_KEY", "planning-test-secret-with-more-than-32-characters")
     get_settings.cache_clear()
-    app.dependency_overrides[get_session] = lambda: session
+    monkeypatch.setitem(app.dependency_overrides, get_session, lambda: session)
+    monkeypatch.setitem(app.dependency_overrides, verified_clerk_user_id, session_subject_for_test)
     try:
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as http:
             yield http
     finally:
-        app.dependency_overrides.pop(get_session, None)
         get_settings.cache_clear()
 
 
 def signed_in(user: User) -> dict[str, str]:
-    return {"Authorization": f"Bearer {create_access_token(user.email)}"}
+    return {"Authorization": f"Bearer {user.auth_subject}"}
 
 
 def llm_replies(monkeypatch: pytest.MonkeyPatch, *, fail: bool) -> None:
