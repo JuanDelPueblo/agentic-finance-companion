@@ -26,6 +26,9 @@ class PlaidItem(Base):
     connection_status: Mapped[str] = mapped_column(String(30))
     sync_cursor: Mapped[str | None] = mapped_column(Text)
     last_synced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Plaid's transactions_update_status from the last sync. History arrives in stages:
+    # NOT_READY, then INITIAL_UPDATE_COMPLETE (about 30 days), then HISTORICAL_UPDATE_COMPLETE.
+    history_status: Mapped[str | None] = mapped_column(String(40))
 
     user: Mapped[User] = relationship(back_populates="plaid_items")
     accounts: Mapped[list[Account]] = relationship(back_populates="item")

@@ -12,7 +12,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.db import Settings, get_session
 from app.dependencies import get_current_user_id
 from app.llm import DEFAULT_MODELS, LLMError, generate
-from app.models import FinancialState, Plan, PlanValidation
+from app.models import FinancialState, PlaidItem, Plan, PlanValidation
+from app.plaid.sync import HISTORY_COMPLETE
 from app.planning.context import CONTEXT_VERSION, build_context, context_hash
 from app.planning.prompt import PLANNER_PROMPT
 from app.planning.schemas import PlanOut, PlanProposal, PlanRequest, PlanResponse
@@ -38,6 +39,18 @@ async def create_plan(
 ) -> PlanResponse:
     """Make a plan for the current month. If no valid plan can be made, return the last one,
     marked as not updated, with the reason."""
+    # A plan built on partial history would see months with no income or spending.
+    loading = await session.scalar(
+        select(PlaidItem.item_id)
+        .where(PlaidItem.user_id == user_id)
+        .where(PlaidItem.history_status.is_distinct_from(HISTORY_COMPLETE))
+        .limit(1)
+    )
+    if loading is not None:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "Your bank history is still loading. Try again in a minute.",
+        )
     note = body.note if body else None
     context = await build_context(session, user_id, datetime.now(UTC).date(), note)
     state = FinancialState(

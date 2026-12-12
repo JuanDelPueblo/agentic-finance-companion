@@ -65,12 +65,14 @@ async def synced_transactions(session: AsyncSession, item: PlaidItem) -> list[Tr
 async def test_sync_stores_the_transaction_code_and_both_categories(
     session: AsyncSession, plaid_pages: list
 ) -> None:
-    item = await add_item(session, await add_user(session))
+    item = await add_item(session, await add_user(session), history_status="NOT_READY")
     account = await add_account(session, item, "0.00")
-    plaid_pages.append(page([plaid_transaction(account, "t1")]))
+    first_page = page([plaid_transaction(account, "t1")])
+    plaid_pages.append(first_page | {"transactions_update_status": "INITIAL_UPDATE_COMPLETE"})
 
     [row] = await synced_transactions(session, item)
 
+    assert item.history_status == "INITIAL_UPDATE_COMPLETE"
     assert row.transaction_code == "purchase"
     assert row.category == "GENERAL_MERCHANDISE"
     assert row.category_detailed == "GENERAL_MERCHANDISE_BOOKSTORES_AND_NEWSSTANDS"

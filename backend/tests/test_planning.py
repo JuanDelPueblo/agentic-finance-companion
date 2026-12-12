@@ -11,7 +11,7 @@ from app.core.db import get_session, get_settings
 from app.core.security import create_access_token
 from app.llm import LLMError
 from app.main import app
-from app.models import FinancialState, Plan, PlanValidation, User
+from app.models import FinancialState, PlaidItem, Plan, PlanValidation, User
 from app.planning import router as planning_router
 from app.planning.context import build_context, context_hash, previous_month
 from app.planning.schemas import PlanningContext, PlanProposal
@@ -153,6 +153,22 @@ async def test_a_failed_plan_keeps_the_last_valid_one(
     assert body["plan"]["plan_id"] == first["plan"]["plan_id"]
     presented = select(func.count()).where(Plan.user_id == user.user_id, Plan.status == "presented")
     assert await session.scalar(presented) == 1
+
+
+async def test_no_plan_is_made_while_the_bank_history_is_loading(
+    client: AsyncClient, session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    user = await add_user(session)
+    await seed(session, user)
+    item = await session.scalar(select(PlaidItem).where(PlaidItem.user_id == user.user_id))
+    item.history_status = "INITIAL_UPDATE_COMPLETE"  # Only the last 30 days so far.
+    await session.flush()
+    llm_replies(monkeypatch, fail=False)
+
+    response = await client.post("/api/plans", headers=signed_in(user))
+
+    assert response.status_code == 409
+    assert await session.scalar(select(func.count()).where(Plan.user_id == user.user_id)) == 0
 
 
 async def test_the_context_does_not_depend_on_insert_order(session: AsyncSession) -> None:
