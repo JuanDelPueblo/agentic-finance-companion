@@ -1,10 +1,13 @@
 from typing import Annotated
 
 from clerk_backend_api.security import (
-    AuthenticateRequestOptions,
-    authenticate_request,
+    TokenVerificationError,
+    VerifyTokenOptions,
+    verify_token,
 )
-from fastapi import Depends, HTTPException, Request
+from clerk_backend_api.security.machine import get_token_type
+from clerk_backend_api.security.types import TokenType
+from fastapi import Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from app.core.db import get_settings
@@ -13,7 +16,6 @@ bearer_scheme = HTTPBearer(auto_error=False)
 
 
 def verified_clerk_user_id(
-    request: Request,
     credentials: Annotated[
         HTTPAuthorizationCredentials | None,
         Depends(bearer_scheme),
@@ -24,14 +26,14 @@ def verified_clerk_user_id(
     if not settings.clerk_jwt_key or not settings.clerk_issuer:
         raise RuntimeError("Clerk verification is not configured")
 
-    allowed_origins = [
-        origin.strip()
-        for origin in settings.clerk_authorized_parties.split(",")
-        if origin.strip()
-    ]
-
+    allowed_origins = settings.clerk_authorized_parties
     if not allowed_origins:
         raise RuntimeError("No Clerk frontend origins are configured")
+
+    verify_token_options = VerifyTokenOptions(
+        jwt_key=settings.clerk_jwt_key.replace("\\n", "\n"),
+        authorized_parties=allowed_origins,
+    )
 
     if credentials is None:
         raise HTTPException(
@@ -40,23 +42,26 @@ def verified_clerk_user_id(
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    result = authenticate_request(
-        request,
-        AuthenticateRequestOptions(
-            jwt_key=settings.clerk_jwt_key.replace("\\n", "\n"),
-            authorized_parties=allowed_origins,
-            accepts_token=["session_token"],
-        ),
-    )
+    token = credentials.credentials
 
-    if not result.is_signed_in:
+    # If token is not session token type reject
+    if get_token_type(token) != TokenType.SESSION_TOKEN:
+        raise HTTPException(
+            status_code=401,
+            detail="A session token is required",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    try:
+        claims = verify_token(token, verify_token_options)
+    except TokenVerificationError as exc:
         raise HTTPException(
             status_code=401,
             detail="Invalid or expired session",
             headers={"WWW-Authenticate": "Bearer"},
-        )
+        ) from exc
 
-    claims = result.payload or {}
+    # Get the Clerk User ID
     auth_subject = claims.get("sub")
 
     if (

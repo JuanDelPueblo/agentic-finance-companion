@@ -15,7 +15,7 @@ class Settings(BaseSettings):
     # Verify Clerk Sessions
     clerk_jwt_key: str | None = None
     clerk_issuer: str | None = None
-    clerk_authorized_parties: str = "http://localhost:5173"
+    clerk_authorized_parties: list[str] = ["http://localhost:5173"]
     
 
     plaid_client_id: str | None = None

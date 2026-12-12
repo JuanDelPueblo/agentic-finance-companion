@@ -22,6 +22,7 @@ async def get_current_user(
     if user is not None:
         return user
 
+    # If user does not exist we created from here
     statement = (
         insert(User)
         .values(auth_subject=auth_subject)
