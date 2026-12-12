@@ -10,7 +10,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.clerk import bearer_scheme, verified_clerk_user_id
-from app.core.db import get_session
+from app.core.db import get_session, get_settings
 from app.llm import LLMError
 from app.main import app
 from app.models import FinancialState, PlaidItem, Plan, PlanValidation, User
@@ -71,12 +71,17 @@ def session_subject_for_test(
 
 @pytest.fixture
 async def client(
-    session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+    session: AsyncSession, database_url: str, monkeypatch: pytest.MonkeyPatch
 ) -> AsyncIterator[AsyncClient]:
+    monkeypatch.setenv("DATABASE_URL", database_url)
+    get_settings.cache_clear()
     monkeypatch.setitem(app.dependency_overrides, get_session, lambda: session)
     monkeypatch.setitem(app.dependency_overrides, verified_clerk_user_id, session_subject_for_test)
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as http:
-        yield http
+    try:
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as http:
+            yield http
+    finally:
+        get_settings.cache_clear()
 
 
 def signed_in(user: User) -> dict[str, str]:
