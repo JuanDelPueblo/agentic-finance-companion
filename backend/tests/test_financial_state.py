@@ -29,7 +29,10 @@ async def add_user(session: AsyncSession) -> User:
 
 
 async def add_item(
-    session: AsyncSession, user: User, last_synced_at: datetime | None = None
+    session: AsyncSession,
+    user: User,
+    last_synced_at: datetime | None = None,
+    history_status: str = "HISTORICAL_UPDATE_COMPLETE",
 ) -> PlaidItem:
     item = PlaidItem(
         user_id=user.user_id,
@@ -37,6 +40,7 @@ async def add_item(
         access_token_encrypted="not-a-real-token",
         connection_status="healthy",
         last_synced_at=last_synced_at,
+        history_status=history_status,
     )
     session.add(item)
     await session.flush()
