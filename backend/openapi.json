@@ -1,6 +1,56 @@
 {
   "components": {
     "schemas": {
+      "Allocation": {
+        "properties": {
+          "amount": {
+            "description": "Two decimals, no symbol, e.g. \"250.00\".",
+            "title": "Amount",
+            "type": "string"
+          },
+          "category": {
+            "description": "One of allowed_categories.",
+            "title": "Category",
+            "type": "string"
+          },
+          "goal": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For a SAVINGS allocation, the goal's exact name; otherwise null.",
+            "title": "Goal"
+          },
+          "kind": {
+            "enum": [
+              "essential",
+              "flexible",
+              "savings",
+              "debt"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "reason": {
+            "description": "A short plain-language phrase.",
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "category",
+          "kind",
+          "amount",
+          "reason",
+          "goal"
+        ],
+        "title": "Allocation",
+        "type": "object"
+      },
       "AvailableCashForCurrency": {
         "properties": {
           "amount": {
@@ -183,6 +233,26 @@
         "title": "CategoryBreakdownSummary",
         "type": "object"
       },
+      "CitedFigure": {
+        "properties": {
+          "field": {
+            "description": "Path into the context, e.g. \"history[2].spending\".",
+            "title": "Field",
+            "type": "string"
+          },
+          "value": {
+            "description": "The value exactly as it appears at that path.",
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "value"
+        ],
+        "title": "CitedFigure",
+        "type": "object"
+      },
       "CreditBalanceOwedForCurrency": {
         "properties": {
           "amount": {
@@ -292,6 +362,108 @@
           "public_token"
         ],
         "title": "ExchangeRequest",
+        "type": "object"
+      },
+      "Funding": {
+        "properties": {
+          "from_cash": {
+            "description": "Money drawn from available cash, e.g. saved aid.",
+            "title": "From Cash",
+            "type": "string"
+          },
+          "from_income": {
+            "description": "Money from this month's expected income.",
+            "title": "From Income",
+            "type": "string"
+          }
+        },
+        "required": [
+          "from_income",
+          "from_cash"
+        ],
+        "title": "Funding",
+        "type": "object"
+      },
+      "GoalCreate": {
+        "properties": {
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "target_amount": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Target Amount"
+          },
+          "target_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Date"
+          }
+        },
+        "required": [
+          "name",
+          "target_amount"
+        ],
+        "title": "GoalCreate",
+        "type": "object"
+      },
+      "GoalOut": {
+        "properties": {
+          "goal_id": {
+            "format": "uuid",
+            "title": "Goal Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "target_amount": {
+            "title": "Target Amount",
+            "type": "string"
+          },
+          "target_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Date"
+          }
+        },
+        "required": [
+          "goal_id",
+          "name",
+          "target_amount",
+          "target_date",
+          "status"
+        ],
+        "title": "GoalOut",
         "type": "object"
       },
       "HTTPValidationError": {
@@ -542,6 +714,110 @@
           "webhook_code"
         ],
         "title": "PlaidWebhook",
+        "type": "object"
+      },
+      "PlanOut": {
+        "properties": {
+          "allocations": {
+            "items": {
+              "$ref": "#/components/schemas/Allocation"
+            },
+            "title": "Allocations",
+            "type": "array"
+          },
+          "cited_figures": {
+            "items": {
+              "$ref": "#/components/schemas/CitedFigure"
+            },
+            "title": "Cited Figures",
+            "type": "array"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "funding": {
+            "$ref": "#/components/schemas/Funding"
+          },
+          "month": {
+            "format": "date",
+            "title": "Month",
+            "type": "string"
+          },
+          "plan_id": {
+            "format": "uuid",
+            "title": "Plan Id",
+            "type": "string"
+          },
+          "reply": {
+            "title": "Reply",
+            "type": "string"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "plan_id",
+          "month",
+          "created_at",
+          "funding",
+          "allocations",
+          "summary",
+          "reply",
+          "cited_figures"
+        ],
+        "title": "PlanOut",
+        "type": "object"
+      },
+      "PlanRequest": {
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional, in the user's words, e.g. \"I want to save for a trip\".",
+            "title": "Note"
+          }
+        },
+        "title": "PlanRequest",
+        "type": "object"
+      },
+      "PlanResponse": {
+        "properties": {
+          "plan": {
+            "$ref": "#/components/schemas/PlanOut"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem"
+          },
+          "updated": {
+            "title": "Updated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "updated",
+          "problem",
+          "plan"
+        ],
+        "title": "PlanResponse",
         "type": "object"
       },
       "SpendingCategory": {
@@ -1102,6 +1378,121 @@
         ]
       }
     },
+    "/api/goals": {
+      "get": {
+        "operationId": "list_goals_api_goals_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/GoalOut"
+                  },
+                  "title": "Response List Goals Api Goals Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "List Goals",
+        "tags": [
+          "goals"
+        ]
+      },
+      "post": {
+        "operationId": "create_goal_api_goals_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoalCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoalOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Create Goal",
+        "tags": [
+          "goals"
+        ]
+      }
+    },
+    "/api/goals/{goal_id}": {
+      "delete": {
+        "operationId": "delete_goal_api_goals__goal_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "goal_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Goal Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Delete Goal",
+        "tags": [
+          "goals"
+        ]
+      }
+    },
     "/api/health": {
       "get": {
         "operationId": "health_api_health_get",
@@ -1246,6 +1637,86 @@
         "summary": "Receive Webhook",
         "tags": [
           "plaid"
+        ]
+      }
+    },
+    "/api/plans": {
+      "post": {
+        "description": "Make a plan for the current month. If no valid plan can be made, return the last one,\nmarked as not updated, with the reason.",
+        "operationId": "create_plan_api_plans_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/PlanRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Create Plan",
+        "tags": [
+          "plans"
+        ]
+      }
+    },
+    "/api/plans/latest": {
+      "get": {
+        "operationId": "latest_plan_api_plans_latest_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Latest Plan",
+        "tags": [
+          "plans"
         ]
       }
     }

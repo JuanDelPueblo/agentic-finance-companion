@@ -15,7 +15,8 @@ from app.core.db import Settings, get_session
 from app.dependencies import get_current_user_id
 from app.models import PlaidItem, WebhookEvent
 from app.plaid.client import call, decrypt_token, get_plaid
-from app.plaid.sync import link_item, sync_item
+from app.plaid.sync import CONNECTION_STATUS_FOR_CODE, link_item, sync_item
+from app.plaid.webhook_verification import verify_plaid_webhook
 
 router = APIRouter(prefix="/api/plaid", tags=["plaid"])
 
@@ -89,7 +90,11 @@ async def exchange_public_token(
     )
 
 
-@router.post("/webhook", status_code=status.HTTP_204_NO_CONTENT)
+@router.post(
+    "/webhook",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(verify_plaid_webhook)],
+)
 async def receive_webhook(payload: PlaidWebhook, session: Session) -> None:
     item = await session.scalar(
         select(PlaidItem).where(PlaidItem.plaid_item_ref == payload.item_id)
@@ -105,13 +110,14 @@ async def receive_webhook(payload: PlaidWebhook, session: Session) -> None:
     code = payload.webhook_code
     if payload.webhook_type == "TRANSACTIONS" and code == "SYNC_UPDATES_AVAILABLE":
         await sync_item(session, item)
-    elif payload.webhook_type == "ITEM" and code == "LOGIN_REPAIRED":
-        item.connection_status = "healthy"
-    elif payload.webhook_type == "ITEM" and (
-        code in ("PENDING_EXPIRATION", "PENDING_DISCONNECT")
-        or (code == "ERROR" and (payload.error or {}).get("error_code") == "ITEM_LOGIN_REQUIRED")
-    ):
-        item.connection_status = "login_required"
+    elif payload.webhook_type == "ITEM":
+        if code == "LOGIN_REPAIRED":
+            item.connection_status = "healthy"
+        else:
+            if code == "ERROR":
+                code = (payload.error or {}).get("error_code", "")
+            if new_status := CONNECTION_STATUS_FOR_CODE.get(code):
+                item.connection_status = new_status
 
     event.processed_at = datetime.now(UTC)
     await session.commit()

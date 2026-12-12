@@ -84,6 +84,32 @@ jobs:
       - name: Test
         run: uv run pytest
 
+  security:
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.3.3
+        with:
+          enable-cache: true
+      # Ignored advisories have no fixed version and do not affect this app:
+      # PYSEC-2026-4298 (python-jose): needs an asymmetric public key reused as the HMAC
+      #   key; every decode pins its algorithm: HS256 with the private SECRET_KEY for login
+      #   tokens, ES256 with Plaid's public key for webhook signatures.
+      # PYSEC-2026-1325 (ecdsa, via python-jose): timing leak when signing with ECDSA;
+      #   the app never signs with ECDSA.
+      - name: Audit dependencies
+        run: |
+          uv export -q --frozen --no-dev --format requirements-txt -o "$RUNNER_TEMP/requirements.txt"
+          uvx pip-audit==2.10.1 --disable-pip --require-hashes -r "$RUNNER_TEMP/requirements.txt" \
+            --ignore-vuln PYSEC-2026-4298 --ignore-vuln PYSEC-2026-1325
+      - name: Bandit
+        run: uvx bandit==1.9.4 -r app scripts
+
   frontend:
     needs: changes
     if: needs.changes.outputs.frontend == 'true'
@@ -171,3 +197,34 @@ jobs:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.3.3
       - run: uvx --with-requirements docs/requirements.txt mkdocs build --strict
+
+  # After every check passes on main, publish the production images to GHCR, tagged `main`
+  # and with the commit SHA. The VPS checks GHCR for a new `main` image and redeploys.
+  # Skipped jobs don't block this one; a failed or cancelled job does.
+  publish:
+    needs: [changes, backend, security, frontend, e2e, contract, docs]
+    if: >-
+      !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') &&
+      (needs.changes.outputs.backend == 'true' || needs.changes.outputs.frontend == 'true')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE_PREFIX: ghcr.io/juandelpueblo/agentic-finance
+      SOURCE: https://github.com/${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Log in to GHCR
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      - name: Build and push
+        run: |
+          build() {
+            docker build --label "org.opencontainers.image.source=$SOURCE" \
+              --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+              -t "$IMAGE_PREFIX-$1:main" -t "$IMAGE_PREFIX-$1:$GITHUB_SHA" "${@:2}"
+            docker push --all-tags "$IMAGE_PREFIX-$1"
+          }
+          build backend backend
+          build frontend -f frontend/Dockerfile.prod frontend

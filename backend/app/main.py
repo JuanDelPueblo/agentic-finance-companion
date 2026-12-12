@@ -9,7 +9,9 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.auth.router import router as auth_router
 from app.core.db import get_engine
 from app.financial_state.router import router as financial_state_router
+from app.goals.router import router as goals_router
 from app.plaid.router import router as plaid_router
+from app.planning.router import router as planning_router
 
 
 class DatabaseStatus(BaseModel):
@@ -35,6 +37,8 @@ app = FastAPI(title="Agentic Finance Companion API", version="0.1.0", lifespan=l
 app.include_router(auth_router)
 app.include_router(plaid_router)
 app.include_router(financial_state_router)
+app.include_router(goals_router)
+app.include_router(planning_router)
 
 
 @app.get("/api/health", tags=["system"])
