@@ -11,6 +11,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models import Account, PlaidItem, Transaction
 from app.plaid.client import PlaidError, call, decrypt_token, encrypt_token, get_plaid
 
+# The transactions_update_status Plaid sends once an item's full history has been delivered.
+HISTORY_COMPLETE = "HISTORICAL_UPDATE_COMPLETE"
+
 # Plaid error codes and ITEM webhook codes that need the user to reconnect the bank.
 # "login_required": Link in update mode (with the item's access token) repairs the item.
 # "disconnected": the item is gone or consent was withdrawn, so the user links the bank anew.
@@ -127,6 +130,8 @@ async def _sync_transactions(session: AsyncSession, item: PlaidItem, access_toke
 
         item.sync_cursor = page["next_cursor"]
         has_more = page["has_more"]
+        if status := page.get("transactions_update_status"):
+            item.history_status = str(status)
 
 
 def _decimal(value: float | None) -> Decimal | None:

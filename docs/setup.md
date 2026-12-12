@@ -101,7 +101,12 @@ user sees it.
 
 How a plan is made (`backend/app/planning/`):
 
-1. `context.py` builds what the LLM sees from the financial-state engine. It uses only
+1. If Plaid is still delivering the transaction history of any of the user's bank
+   connections, the endpoint returns 409 and makes no plan. Plaid delivers about 30 days
+   first and the full history within minutes. Each sync stores Plaid's status in
+   `plaid_items.history_status`, and the planner waits for `HISTORICAL_UPDATE_COMPLETE`.
+
+2. `context.py` builds what the LLM sees from the financial-state engine. It uses only
    USD amounts and never includes account IDs or tokens. It has:
     - available cash and credit owed;
     - income, spending, and spending by category for the last 3 complete months;
@@ -116,24 +121,26 @@ How a plan is made (`backend/app/planning/`):
 
     The backend saves this context and its SHA-256 hash in `financial_states`.
 
-2. The LLM replies with a `PlanProposal` (`schemas.py`):
+3. The LLM replies with a `PlanProposal` (`schemas.py`):
     - funding, split between income and cash;
-    - one allocation per category;
-    - a summary;
-    - the context figures the summary cites.
+    - one allocation per category, each with a short reason;
+    - a summary that starts with how much the user can spend this month;
+    - a reply to the user's note, or `""` when there is no note;
+    - the context figures the text cites.
 
-3. `validator.py` checks the proposal:
+4. `validator.py` checks the proposal:
     - the funding fits expected income and available cash;
     - the allocations add up to the funding;
     - categories and goals exist;
     - essentials aren't cut below last month. If there is a shortfall, the plan must instead
       spend all the money on essentials and cite the shortfall;
-    - every `$` amount in the summary and in each allocation's reason is in the plan or
-      cited from the context.
+    - every `$` amount in the summary, the reply, and each allocation's reason is in the
+      plan or cited from the context;
+    - the reply is empty when there is no note.
 
     If anything fails, the LLM is asked again with the problems listed, up to twice.
 
-4. A plan that passes is saved with status `presented`. Each reply that failed a check is
+5. A plan that passes is saved with status `presented`. Each reply that failed a check is
    saved with status `rejected`, so retries can be counted. Every saved plan has a
    `plan_validations` row with its violations. If
    no plan passes, or the LLM can't be reached, the endpoint returns the last valid plan
