@@ -1,11 +1,12 @@
+import time
+from types import SimpleNamespace
+
+import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
-from fastapi.security import HTTPAuthorizationCredentials
 from fastapi import HTTPException
+from fastapi.security import HTTPAuthorizationCredentials
 from jose import jwt
-from types import SimpleNamespace
-import time
-import pytest
 
 from app.auth import clerk
 
@@ -16,21 +17,27 @@ private_key = rsa.generate_private_key(
 )
 
 # Simulate a stored public key that match the private
-public_key = private_key.public_key().public_bytes(
-    encoding=serialization.Encoding.PEM,
-    format=serialization.PublicFormat.SubjectPublicKeyInfo,
-).decode()
+public_key = (
+    private_key.public_key()
+    .public_bytes(
+        encoding=serialization.Encoding.PEM,
+        format=serialization.PublicFormat.SubjectPublicKeyInfo,
+    )
+    .decode()
+)
+
 
 def make_session_token(**override_claim):
     claim = {
-        "sub":"user_clerkid_123",
-        "iss":"https://clerk.mock-issuer.test",
-        "azp":"http://localhost:port",
-        "exp": int(time.time() + 60)
+        "sub": "user_clerkid_123",
+        "iss": "https://clerk.mock-issuer.test",
+        "azp": "http://localhost:port",
+        "exp": int(time.time() + 60),
     }
 
     claim.update(override_claim)
     return jwt.encode(claim, private_key, algorithm="RS256")
+
 
 @pytest.fixture
 def clerk_settings(monkeypatch):
@@ -44,13 +51,13 @@ def clerk_settings(monkeypatch):
 
 """================= THE TESTS ================"""
 
+
 # The good case
 def test_clerk_auth_accepts_valid_session(clerk_settings):
-    credentials = HTTPAuthorizationCredentials(
-        scheme="Bearer", credentials=make_session_token()
-    )
+    credentials = HTTPAuthorizationCredentials(scheme="Bearer", credentials=make_session_token())
 
     assert clerk.verified_clerk_user_id(credentials) == "user_clerkid_123"
+
 
 # The bad cases
 @pytest.mark.parametrize(
@@ -72,4 +79,3 @@ def test_clerk_auth_rejects_invalid_session(clerk_settings, overrides):
         clerk.verified_clerk_user_id(credentials)
 
     assert exc.value.status_code == 401
-

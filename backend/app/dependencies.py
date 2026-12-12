@@ -15,9 +15,7 @@ async def get_current_user(
     auth_subject: Annotated[str, Depends(verified_clerk_user_id)],
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> User:
-    user = await session.scalar(
-        select(User).where(User.auth_subject == auth_subject)
-    )
+    user = await session.scalar(select(User).where(User.auth_subject == auth_subject))
 
     if user is not None:
         return user
@@ -32,9 +30,7 @@ async def get_current_user(
     await session.execute(statement)
     await session.commit()
 
-    user = await session.scalar(
-        select(User).where(User.auth_subject == auth_subject)
-    )
+    user = await session.scalar(select(User).where(User.auth_subject == auth_subject))
 
     if user is None:
         raise RuntimeError("Could not provision the authenticated user")
