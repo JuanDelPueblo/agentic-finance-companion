@@ -286,6 +286,16 @@ async def test_available_cash_endpoint(client, session: AsyncSession) -> None:
     }
 
 
+async def test_amounts_are_sent_with_two_decimals(client, session: AsyncSession) -> None:
+    # Plaid sends balances as floats, so one can be stored as 61569.0.
+    http_client, user = client
+    await add_account(session, await add_item(session, user), "61569.0")
+
+    response = await http_client.get("/api/financial-state/available-cash")
+
+    assert response.json()["by_currency"][0]["amount"] == "61569.00"
+
+
 async def test_monthly_income_endpoint(client, session: AsyncSession) -> None:
     http_client, user = client
     account = await add_account(session, await add_item(session, user), "0.00")
