@@ -1,12 +1,23 @@
 from datetime import date, datetime
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
+from typing import Annotated
 
-from pydantic import BaseModel, Field, NonNegativeInt
+from pydantic import BaseModel, Field, NonNegativeInt, PlainSerializer
+
+# Plaid sends amounts as floats, so a stored balance can be 61569.0. Responses always
+# show money as a string with exactly two decimals, such as "61569.00".
+Money = Annotated[
+    Decimal,
+    PlainSerializer(
+        lambda amount: str(amount.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)),
+        return_type=str,
+    ),
+]
 
 
 class AvailableCashForCurrency(BaseModel):
     currency_code: str = Field(pattern=r"^[A-Z]{3}$")  # USD, CAD, etc
-    amount: Decimal | None
+    amount: Money | None
     included_accounts: NonNegativeInt
     missing_balance_accounts: NonNegativeInt
     oldest_sync_at: datetime | None
@@ -19,7 +30,7 @@ class AvailableCashSummary(BaseModel):
 
 class CreditBalanceOwedForCurrency(BaseModel):
     currency_code: str = Field(pattern=r"^[A-Z]{3}$")
-    amount: Decimal | None
+    amount: Money | None
     included_accounts: NonNegativeInt
     missing_balance_accounts: NonNegativeInt
     oldest_sync_at: datetime | None
@@ -32,7 +43,7 @@ class CreditBalanceOwedSummary(BaseModel):
 
 class MonthlyAmountForCurrency(BaseModel):
     currency_code: str = Field(pattern=r"^[A-Z]{3}$")
-    amount: Decimal
+    amount: Money
     included_transactions: NonNegativeInt
 
 
@@ -44,9 +55,9 @@ class MonthlyAmountSummary(BaseModel):
 
 class MonthlyNetCashFlowForCurrency(BaseModel):
     currency_code: str = Field(pattern=r"^[A-Z]{3}$")
-    income: Decimal
-    spending: Decimal
-    net_cash_flow: Decimal
+    income: Money
+    spending: Money
+    net_cash_flow: Money
     included_transactions: NonNegativeInt
 
 
@@ -58,7 +69,7 @@ class MonthlyNetCashFlowSummary(BaseModel):
 
 class SpendingCategory(BaseModel):
     category: str
-    amount: Decimal
+    amount: Money
     included_transactions: NonNegativeInt
     share_percent: float | None
 
