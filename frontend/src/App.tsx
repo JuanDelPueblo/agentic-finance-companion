@@ -1,6 +1,8 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { api, type Schemas } from './api/client'
+import { AuthForm, type AuthMode } from './live/AuthForm'
+import { LiveApp } from './live/LiveApp'
 import { ScheduleEditor } from './ScheduleEditor'
 import { Overview, PlanReview } from './PlanResults'
 import {
@@ -43,9 +45,41 @@ function StepActions({ onBack, children }: { onBack?: () => void; children: Reac
   )
 }
 
+const sessionKey = 'agentic-finance-session'
+
 export function App() {
+  const [token, setToken] = useState(() => {
+    try {
+      return sessionStorage.getItem(sessionKey)
+    } catch {
+      return null
+    }
+  })
+  const [sessionEnded, setSessionEnded] = useState(false)
+  const activeToken = useRef(token)
+
+  function signIn(value: string) {
+    try { sessionStorage.setItem(sessionKey, value) } catch { /* Keep this session in memory. */ }
+    setSessionEnded(false)
+    activeToken.current = value
+    setToken(value)
+  }
+
+  const signOut = useCallback((expired = false) => {
+    if (activeToken.current !== token) return
+    activeToken.current = null
+    try { sessionStorage.removeItem(sessionKey) } catch { /* Clear the in-memory session below. */ }
+    setSessionEnded(expired)
+    setToken(null)
+  }, [token])
+
+  if (token) return <LiveApp token={token} onSignOut={signOut} />
+  return <DemoApp onLogin={signIn} sessionEnded={sessionEnded} />
+}
+
+function DemoApp({ onLogin, sessionEnded }: { onLogin: (token: string) => void; sessionEnded: boolean }) {
   const [demo, setDemo] = useState(loadDemo)
-  const [account, setAccount] = useState<'Login' | 'Signup' | null>(null)
+  const [account, setAccount] = useState<AuthMode | null>(sessionEnded ? 'Login' : null)
   const [planError, setPlanError] = useState('')
   const heading = useRef<HTMLHeadingElement>(null)
   const setupComplete = demo.accepted.length > 0
@@ -113,11 +147,19 @@ export function App() {
     }))
   }
 
+  if (account) return (
+    <main className="main">
+      {sessionEnded && <p className="empty-state" role="status">Your session expired. Log in again to continue.</p>}
+      <AuthForm key={account} mode={account} onBack={() => setAccount(null)}
+        onSwitch={() => setAccount(account === 'Login' ? 'Signup' : 'Login')} onLogin={onLogin} />
+    </main>
+  )
+
   const title = (text: string) => <h1 ref={heading} tabIndex={-1}>{text}</h1>
 
   return (
     <>
-      <main className={demo.step === 'welcome' && !account ? 'main welcome-main' : 'main'}>
+      <main className={demo.step === 'welcome' ? 'main welcome-main' : 'main'}>
         {setupComplete && (
           <nav className="app-nav" aria-label="Main navigation">
             <button aria-current={currentPage === 'Home' ? 'page' : undefined} onClick={() => go('overview')}>
@@ -141,7 +183,7 @@ export function App() {
             </button>
           </nav>
         )}
-        {demo.step === 'welcome' && !account && (
+        {demo.step === 'welcome' && (
           <section className="welcome">
             <div className="welcome-content">
               <h1 ref={heading} tabIndex={-1}>
@@ -163,21 +205,6 @@ export function App() {
                 <rect x="36" y="31" width="21" height="26" rx="4" />
               </svg>
             </div>
-          </section>
-        )}
-        {demo.step === 'welcome' && account && (
-          <section className="screen">
-            {title(account)}
-            <p className="intro">
-              {account === 'Login'
-                ? 'Try signing in as the sample user.'
-                : 'Explore the setup flow with a sample profile.'} The demo uses fictional account data.
-            </p>
-            <StepActions onBack={() => setAccount(null)}>
-              <button className="button button-primary" onClick={() => go('bank')}>
-                {account === 'Login' ? 'Continue as demo user' : 'Continue with sample profile'}
-              </button>
-            </StepActions>
           </section>
         )}
         {demo.step === 'bank' && (
