@@ -138,7 +138,7 @@ it('manages goals, keeps the previous plan when generation fails, and exchanges 
   expect(await screen.findByText(plan.summary)).toBeVisible()
   await user.type(screen.getByLabelText(/What should the plan consider/), 'Build emergency savings')
   await user.click(screen.getByRole('button', { name: 'Generate plan' }))
-  expect(await screen.findByText(/Plaid is still syncing/)).toBeVisible()
+  expect(await screen.findByText(/bank history is still loading/)).toBeVisible()
   await user.click(screen.getByRole('button', { name: 'Try generating again' }))
   expect(await screen.findByText(/Showing your last plan/)).toBeVisible()
   expect(screen.getByText(plan.summary)).toBeVisible()

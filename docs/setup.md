@@ -97,8 +97,10 @@ user sees it.
 
 How a plan is made (`backend/app/planning/`):
 
-1. If Plaid is still delivering the transaction history of any of the user's bank
-   connections, the endpoint returns 409 and makes no plan. Plaid delivers about 30 days
+1. The endpoint returns 409 and makes no plan in three cases: the user has no bank
+   connection, a connection needs to be repaired or linked again, or Plaid is still
+   delivering a connection's transaction history. The frontend shows the 409 message
+   (`detail`) next to a "Try generating again" button. Plaid delivers about 30 days
    first and the full history within minutes. Each sync stores Plaid's status in
    `plaid_items.history_status`, and the planner waits for `HISTORICAL_UPDATE_COMPLETE`.
 

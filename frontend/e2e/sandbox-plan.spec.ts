@@ -85,7 +85,7 @@ test('links a sandbox bank and generates a plan after history finishes syncing',
   const note = page.getByLabel('What should the plan consider? (optional)')
   await note.fill('Build an emergency fund')
   await page.getByRole('button', { name: 'Generate plan', exact: true }).click()
-  await expect(page.getByRole('status')).toContainText('Plaid is still syncing')
+  await expect(page.getByRole('status')).toContainText('bank history is still loading')
   await expect(note).toHaveValue('Build an emergency fund')
   await page.getByRole('button', { name: 'Try generating again' }).click()
   await expect(page.getByText(plan.summary)).toBeVisible()
