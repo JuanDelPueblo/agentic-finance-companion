@@ -42,10 +42,6 @@ test('links a sandbox bank and generates a plan after history finishes syncing',
     if (pathname === '/api/health') {
       return route.fulfill({ json: { status: 'ok', database: { connected: true } } })
     }
-    if (pathname === '/api/auth/login') {
-      expect(request.postDataJSON()).toEqual({ username: profile.email, password: 'test-only' })
-      return route.fulfill({ json: { access_token: 'test-token', token_type: 'bearer' } })
-    }
     expect((await request.allHeaders()).authorization).toBe('Bearer test-token')
     if (pathname === '/api/auth/me') return route.fulfill({ json: profile })
     if (pathname.startsWith('/api/financial-state/')) return route.fulfill({ json: { by_currency: [] } })
@@ -79,9 +75,7 @@ test('links a sandbox bank and generates a plan after history finishes syncing',
 
   await page.goto('/')
   await page.getByRole('button', { name: 'Login', exact: true }).click()
-  await page.getByLabel('Email').fill(profile.email)
-  await page.getByLabel('Password').fill('test-only')
-  await page.getByRole('button', { name: 'Log in', exact: true }).click()
+  await page.getByRole('button', { name: 'Continue as test user' }).click()
   await page.getByRole('button', { name: 'Connect bank', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Sandbox sign-in' })).toBeVisible()
   await page.getByRole('button', { name: 'Connect with Plaid' }).click()

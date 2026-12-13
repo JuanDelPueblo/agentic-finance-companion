@@ -5,16 +5,17 @@ import type { components, paths } from './schema'
 
 export type Schemas = components['schemas']
 
-export function createApi(token?: string, onUnauthorized?: () => void) {
+export function createApi(getToken?: () => Promise<string | null>) {
   const client = createClient<paths>({
     baseUrl: globalThis.location?.origin ?? '',
-    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
     fetch: (request) => globalThis.fetch(request),
   })
-  if (onUnauthorized) {
+  if (getToken) {
     client.use({
-      onResponse({ response, request }) {
-        if (response.status === 401 && !request.signal.aborted) onUnauthorized()
+      async onRequest({ request }) {
+        const token = await getToken()
+        if (!token) throw new ApiError(401, 'Your Clerk session is unavailable. Log in again to continue.')
+        request.headers.set('Authorization', `Bearer ${token}`)
       },
     })
   }

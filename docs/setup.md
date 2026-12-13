@@ -41,11 +41,21 @@ Compose builds the container connection URL from the `POSTGRES_*` settings.
 When running the API on the host, update `DATABASE_URL` to match any changes to
 the database credentials or published port.
 
+## Clerk authentication
+
+Use the same Clerk application for the browser and the API.
+
+- Set `CLERK_JWT_KEY` to the Clerk JWT verification public key and `CLERK_ISSUER` to the session token issuer in the root `.env`. Set `CLERK_AUTHORIZED_PARTIES` to a JSON array containing the exact frontend origins, such as `["http://localhost:5173"]`.
+- When using Compose, set `VITE_CLERK_PUBLISHABLE_KEY` in the root `.env`. When running Vite on the host, set it in `frontend/.env.local` instead. Restart the relevant services after changing these settings.
+- For the CI-built frontend image, set the repository's `VITE_CLERK_PUBLISHABLE_KEY` Actions variable before publishing. Configure the deployed origin in the API's `CLERK_AUTHORIZED_PARTIES`.
+
+The publishable key is embedded in the frontend bundle. The Demo remains available without Clerk configuration. See the [Clerk React quickstart](https://clerk.com/docs/react/getting-started/quickstart).
+
 ## Plaid Sandbox
 
 The frontend uses Plaid Sandbox, which provides fake banks and transactions.
 
-1. Copy `.env.example` to `.env`. Fill in `PLAID_CLIENT_ID` and `PLAID_SANDBOX_SECRET` from the [Plaid dashboard](https://dashboard.plaid.com/developers/keys). Generate `SECRET_KEY` and `TOKEN_ENCRYPTION_KEY` using the commands in the example file.
+1. Copy `.env.example` to `.env`. Fill in `PLAID_CLIENT_ID` and `PLAID_SANDBOX_SECRET` from the [Plaid dashboard](https://dashboard.plaid.com/developers/keys). Generate `TOKEN_ENCRYPTION_KEY` using the command in the example file. Configure Clerk as described above.
 2. Set `ANTHROPIC_API_KEY` for plan generation, or set `LLM_PROVIDER=openai` and `OPENAI_API_KEY`.
 3. Set `PLAID_WEBHOOK_URL` to a public HTTPS URL that forwards to the backend's `POST /api/plaid/webhook` route. Configure it before linking a bank so Plaid can notify the API when history is ready. For testing on your computer, forward that route through an HTTPS tunnel you control.
 4. Start the stack and apply migrations from the repository root.

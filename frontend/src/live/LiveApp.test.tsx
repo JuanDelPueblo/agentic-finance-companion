@@ -2,29 +2,25 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, it, vi } from 'vitest'
 
-import { App } from '../App'
+import { ClerkProvider, clerkTestTokenKey } from '../../e2e/fixtures/clerk'
+import { ClerkApp } from './ClerkApp'
+
+vi.mock('@clerk/react', () => import('../../e2e/fixtures/clerk'))
 
 afterEach(() => {
   vi.unstubAllGlobals()
   sessionStorage.clear()
 })
 
-it('signs in with the API, shows real monthly data, and returns to login on expiration', async () => {
+it('uses fresh Clerk tokens for data requests and reports a rejected session', async () => {
   const user = userEvent.setup()
   const fetchApi = vi.fn(async (request: Request) => {
     const url = new URL(request.url)
     if (url.pathname === '/api/health') return Response.json({ status: 'ok', database: { connected: true } })
-    if (url.pathname === '/api/auth/login') {
-      expect(request.headers.get('Content-Type')).toBe('application/x-www-form-urlencoded')
-      const form = await request.formData()
-      expect(form.get('username')).toBe('alex@example.com')
-      expect(form.get('password')).toBe('password123')
-      return Response.json({ access_token: 'test-token', token_type: 'bearer' })
-    }
-    expect(request.headers.get('Authorization')).toBe('Bearer test-token')
+    expect(request.headers.get('Authorization')).toBe(`Bearer ${sessionStorage.getItem(clerkTestTokenKey)}`)
     switch (url.pathname) {
       case '/api/auth/me':
-        return Response.json({ display_name: 'Alex', email: 'alex@example.com', user_id: 'user-1' })
+        return Response.json({ display_name: null, email: null, user_id: 'user-1' })
       case '/api/financial-state/available-cash':
         return Response.json({ by_currency: [{ currency_code: 'USD', amount: '1250.00', included_accounts: 1 }], unknown_currency_accounts: 0 })
       case '/api/financial-state/credit-balance-owed':
@@ -45,26 +41,28 @@ it('signs in with the API, shows real monthly data, and returns to login on expi
   })
   vi.stubGlobal('fetch', fetchApi)
 
-  render(<App />)
+  render(<ClerkProvider><ClerkApp /></ClerkProvider>)
   await user.click(screen.getByRole('button', { name: /^Login$/ }))
-  await user.type(screen.getByLabelText('Email'), 'alex@example.com')
-  await user.type(screen.getByLabelText('Password'), 'password123')
-  await user.click(screen.getByRole('button', { name: 'Log in' }))
+  await user.click(screen.getByRole('button', { name: 'Continue as test user' }))
   expect(await screen.findByText('Welcome, Alex.')).toBeVisible()
   expect(await screen.findByText(/\$1,250\.00/)).toBeVisible()
   expect(await screen.findByText('$400.00')).toBeVisible()
 
+  sessionStorage.setItem(clerkTestTokenKey, 'refreshed-token')
   await user.click(screen.getByRole('button', { name: 'History' }))
   fireEvent.change(screen.getByLabelText('Month'), { target: { value: '2024-12' } })
   expect(await screen.findByText('Food and drink')).toBeVisible()
 
   await user.click(screen.getByRole('button', { name: /^Goals$/ }))
-  expect(await screen.findByText(/Your session expired/)).toBeVisible()
-  expect(sessionStorage.getItem('agentic-finance-session')).toBeNull()
+  expect(await screen.findByRole('alert')).toHaveTextContent('Could not validate credentials')
+  await user.click(screen.getByRole('button', { name: 'Profile' }))
+  await user.click(screen.getByRole('button', { name: 'Log out' }))
+  expect(screen.getByRole('button', { name: 'Login' })).toBeVisible()
+  expect(sessionStorage.getItem(clerkTestTokenKey)).toBeNull()
 })
 
 it('manages goals, keeps the previous plan when generation fails, and exchanges a Plaid token', async () => {
-  sessionStorage.setItem('agentic-finance-session', 'test-token')
+  sessionStorage.setItem(clerkTestTokenKey, 'test-token')
   const user = userEvent.setup()
   const goal = { goal_id: 'goal-1', name: 'Emergency fund', target_amount: '250.25', target_date: null, status: 'active' }
   const plan = {
@@ -91,7 +89,7 @@ it('manages goals, keeps the previous plan when generation fails, and exchanges 
     expect(request.headers.get('Authorization')).toBe('Bearer test-token')
     switch (path) {
       case '/api/auth/me':
-        return Response.json({ display_name: 'Alex', email: 'alex@example.com', user_id: 'user-1' })
+        return Response.json({ display_name: null, email: null, user_id: 'user-1' })
       case '/api/financial-state/available-cash':
       case '/api/financial-state/credit-balance-owed':
       case '/api/financial-state/net-monthly-cashflow':
@@ -125,7 +123,7 @@ it('manages goals, keeps the previous plan when generation fails, and exchanges 
     }
   }))
 
-  render(<App />)
+  render(<ClerkProvider><ClerkApp /></ClerkProvider>)
   await user.click(await screen.findByRole('button', { name: /^Goals$/ }))
   expect(await screen.findByText(/haven’t added any goals/)).toBeVisible()
   await user.type(screen.getByLabelText('Goal name'), goal.name)

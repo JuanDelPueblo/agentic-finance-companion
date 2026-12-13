@@ -1,8 +1,6 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { api, type Schemas } from './api/client'
-import { AuthForm, type AuthMode } from './live/AuthForm'
-import { LiveApp } from './live/LiveApp'
 import { ScheduleEditor } from './ScheduleEditor'
 import { Overview, PlanReview } from './PlanResults'
 import {
@@ -45,41 +43,14 @@ function StepActions({ onBack, children }: { onBack?: () => void; children: Reac
   )
 }
 
-const sessionKey = 'agentic-finance-session'
+export type AuthMode = 'Login' | 'Signup'
 
-export function App() {
-  const [token, setToken] = useState(() => {
-    try {
-      return sessionStorage.getItem(sessionKey)
-    } catch {
-      return null
-    }
-  })
-  const [sessionEnded, setSessionEnded] = useState(false)
-  const activeToken = useRef(token)
-
-  function signIn(value: string) {
-    try { sessionStorage.setItem(sessionKey, value) } catch { /* Keep this session in memory. */ }
-    setSessionEnded(false)
-    activeToken.current = value
-    setToken(value)
-  }
-
-  const signOut = useCallback((expired = false) => {
-    if (activeToken.current !== token) return
-    activeToken.current = null
-    try { sessionStorage.removeItem(sessionKey) } catch { /* Clear the in-memory session below. */ }
-    setSessionEnded(expired)
-    setToken(null)
-  }, [token])
-
-  if (token) return <LiveApp token={token} onSignOut={signOut} />
-  return <DemoApp onLogin={signIn} sessionEnded={sessionEnded} />
-}
-
-function DemoApp({ onLogin, sessionEnded }: { onLogin: (token: string) => void; sessionEnded: boolean }) {
+export function App({ onAuth, authMessage = 'Account sign-in is unavailable until Clerk is configured.' }: {
+  onAuth?: (mode: AuthMode) => void
+  authMessage?: string
+} = {}) {
   const [demo, setDemo] = useState(loadDemo)
-  const [account, setAccount] = useState<AuthMode | null>(sessionEnded ? 'Login' : null)
+  const [showAuthMessage, setShowAuthMessage] = useState(false)
   const [planError, setPlanError] = useState('')
   const heading = useRef<HTMLHeadingElement>(null)
   const setupComplete = demo.accepted.length > 0
@@ -95,10 +66,10 @@ function DemoApp({ onLogin, sessionEnded }: { onLogin: (token: string) => void; 
 
   useEffect(() => {
     heading.current?.focus()
-  }, [demo.step, account])
+  }, [demo.step])
 
   function go(step: Step) {
-    setAccount(null)
+    setShowAuthMessage(false)
     setPlanError('')
     setDemo((current) => ({ ...current, step }))
   }
@@ -147,13 +118,10 @@ function DemoApp({ onLogin, sessionEnded }: { onLogin: (token: string) => void; 
     }))
   }
 
-  if (account) return (
-    <main className="main">
-      {sessionEnded && <p className="empty-state" role="status">Your session expired. Log in again to continue.</p>}
-      <AuthForm key={account} mode={account} onBack={() => setAccount(null)}
-        onSwitch={() => setAccount(account === 'Login' ? 'Signup' : 'Login')} onLogin={onLogin} />
-    </main>
-  )
+  function openAuth(mode: AuthMode) {
+    if (onAuth) onAuth(mode)
+    else setShowAuthMessage(true)
+  }
 
   const title = (text: string) => <h1 ref={heading} tabIndex={-1}>{text}</h1>
 
@@ -192,9 +160,10 @@ function DemoApp({ onLogin, sessionEnded }: { onLogin: (token: string) => void; 
               <p className="intro">See what’s coming in, plan for what’s going out, and build a monthly plan around the way you get paid.</p>
               <div className="welcome-actions">
                 <button className="button button-primary" onClick={() => go('bank')}>Demo <span aria-hidden="true">→</span></button>
-                <button className="button button-secondary" onClick={() => setAccount('Login')}>Login</button>
-                <button className="button button-secondary" onClick={() => setAccount('Signup')}>Signup</button>
+                <button className="button button-secondary" onClick={() => openAuth('Login')}>Login</button>
+                <button className="button button-secondary" onClick={() => openAuth('Signup')}>Signup</button>
               </div>
+              {showAuthMessage && <p className="form-error" role="status">{authMessage}</p>}
               <p className="fine-print">Explore with sample finances. No bank credentials needed.</p>
             </div>
             <div className="welcome-preview" aria-hidden="true">

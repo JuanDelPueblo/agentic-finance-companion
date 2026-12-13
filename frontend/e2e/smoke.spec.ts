@@ -92,30 +92,18 @@ test('completes the sample flow and keeps the accepted plan after reload', async
   await expect(page.getByRole('heading', { name: 'Welcome to Agentic Finances Companion' })).toBeVisible()
 })
 
-test('signs up and completes the demo without a bank on mobile', async ({ page }) => {
+test('opens Clerk authentication and completes the demo without a bank on mobile', async ({ page }) => {
   const profile = { user_id: 'user-1', email: 'alex@example.com', display_name: 'Alex' }
-  await page.route('**/api/auth/register', async (route) => {
-    expect(route.request().postDataJSON()).toEqual({
-      email: profile.email, display_name: profile.display_name, password: 'password123',
-    })
-    await route.fulfill({ status: 201, json: profile })
-  })
-  await page.route('**/api/auth/login', (route) => route.fulfill({
-    json: { access_token: 'test-token', token_type: 'bearer' },
-  }))
   await page.route('**/api/auth/me', (route) => route.fulfill({ json: profile }))
   await page.route('**/api/financial-state/**', (route) => route.fulfill({ json: { by_currency: [] } }))
   await page.setViewportSize({ width: 375, height: 812 })
   await page.goto('/')
   await page.getByRole('button', { name: 'Login' }).click()
-  await expect(page.getByRole('heading', { name: 'Log in' })).toBeVisible()
-  await page.getByRole('button', { name: 'Back' }).click()
+  await expect(page.getByRole('dialog', { name: 'Sign in' })).toBeVisible()
+  await page.getByRole('button', { name: 'Cancel' }).click()
   await page.getByRole('button', { name: 'Signup' }).click()
-  await expect(page.getByRole('heading', { name: 'Create an account' })).toBeVisible()
-  await page.getByLabel('Email').fill(profile.email)
-  await page.getByLabel('Password').fill('password123')
-  await page.getByLabel('Display name (optional)').fill(profile.display_name)
-  await page.getByRole('button', { name: 'Sign up' }).click()
+  await expect(page.getByRole('dialog', { name: 'Sign up' })).toBeVisible()
+  await page.getByRole('button', { name: 'Continue as test user' }).click()
   await expect(page.getByText('Welcome, Alex.')).toBeVisible()
   await page.getByRole('button', { name: 'Profile' }).click()
   await expect(page.getByText(profile.email)).toBeVisible()
