@@ -17,6 +17,7 @@ from app.models import PlaidItem, WebhookEvent
 from app.plaid.client import call, decrypt_token, get_plaid
 from app.plaid.sync import CONNECTION_STATUS_FOR_CODE, link_item, sync_item
 from app.plaid.webhook_verification import verify_plaid_webhook
+from app.planning.replan import context_before_event, flag_if_material
 
 router = APIRouter(prefix="/api/plaid", tags=["plaid"])
 
@@ -109,7 +110,11 @@ async def receive_webhook(payload: PlaidWebhook, session: Session) -> None:
 
     code = payload.webhook_code
     if payload.webhook_type == "TRANSACTIONS" and code == "SYNC_UPDATES_AVAILABLE":
+        today = datetime.now(UTC).date()
+        before = await context_before_event(session, item.user_id, today)
         await sync_item(session, item)
+        if before is not None:
+            await flag_if_material(session, item.user_id, before, today)
     elif payload.webhook_type == "ITEM":
         if code == "LOGIN_REPAIRED":
             item.connection_status = "healthy"

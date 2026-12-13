@@ -608,6 +608,8 @@ export interface components {
              * Format: date
              */
             month: string;
+            /** Pending Update */
+            pending_update?: string | null;
             /**
              * Plan Id
              * Format: uuid

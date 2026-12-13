@@ -25,6 +25,7 @@ from app.planning.context import (
 )
 from app.planning.missing_context import detect_missing_context
 from app.planning.prompt import PLANNER_PROMPT
+from app.planning.replan import pending_update
 from app.planning.schemas import (
     ClarificationAnswersRequest,
     ClarificationRequired,
@@ -243,6 +244,7 @@ async def latest_plan(user_id: CurrentUserId, session: Session) -> PlanOut:
     plan = await _latest_plan(session, user_id)
     if plan is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No plan yet")
+    plan.pending_update = await pending_update(session, user_id, plan.created_at)
     return plan
 
 
