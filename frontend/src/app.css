@@ -351,3 +351,30 @@ tbody tr:last-child > * { border-bottom: none; }
 @media (max-width: 420px) {
   .live-balance-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Shown on every demo screen so visitors know the data is fake and how to leave. */
+.demo-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin-bottom: 1rem;
+  padding: 0.6rem 0.9rem;
+  border: 1px solid #c9a227;
+  border-radius: 0.7rem;
+  background: #fff8db;
+}
+
+.demo-banner p {
+  margin: 0;
+}
+
+.demo-banner-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.get-started p {
+  margin: 0.25rem 0 1rem;
+}

@@ -25,8 +25,8 @@ it('opens the sample bank setup from the welcome screen', async () => {
   const user = userEvent.setup()
   render(<App />)
 
-  expect(screen.getByRole('heading', { name: 'Welcome to Agentic Finances Companion' })).toBeVisible()
-  await user.click(screen.getByRole('button', { name: 'Demo' }))
+  expect(screen.getByRole('heading', { name: 'Welcome to Agentic Finance Companion' })).toBeVisible()
+  await user.click(screen.getByRole('button', { name: 'Try the demo' }))
   expect(screen.getByRole('heading', { name: 'Connect bank account' })).toBeVisible()
   await user.click(screen.getByRole('button', { name: 'Connect sample bank' }))
   expect(screen.getByRole('status')).toHaveTextContent('Sample bank connected.')
