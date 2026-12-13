@@ -76,7 +76,7 @@ test('links a sandbox bank and generates a plan after history finishes syncing',
   await page.goto('/')
   await page.getByRole('button', { name: 'Login', exact: true }).click()
   await page.getByRole('button', { name: 'Continue as test user' }).click()
-  await page.getByRole('button', { name: 'Connect bank', exact: true }).click()
+  await page.getByRole('button', { name: 'Connect your bank', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Sandbox sign-in' })).toBeVisible()
   await page.getByRole('button', { name: 'Connect with Plaid' }).click()
   await expect(page.getByRole('status')).toContainText('Bank linked.')

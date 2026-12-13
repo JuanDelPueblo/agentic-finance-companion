@@ -36,6 +36,14 @@ export function Balances({ api, onConnect }: { api: Api; onConnect: () => void }
     return { cash: requireData(cash, 'Could not load cash balances.'), credit: requireData(credit, 'Could not load credit balances.') }
   }, [api])
   const result = useResource(load, 'Could not load balances.')
+  const noBank = result.data && !result.data.cash.by_currency.length && !result.data.credit.by_currency.length
+  if (noBank) return (
+    <section className="live-section editor get-started">
+      <h2>Start here: connect your bank</h2>
+      <p>Link a bank account to see your balances and spending, and to get a monthly plan. This version uses Plaid’s test bank, so you don’t need a real account.</p>
+      <button className="button button-primary" onClick={onConnect}>Connect your bank</button>
+    </section>
+  )
   return (
     <section className="live-section">
       <div className="list-heading">
@@ -43,6 +51,7 @@ export function Balances({ api, onConnect }: { api: Api; onConnect: () => void }
         <button className="button button-secondary button-small" onClick={onConnect}>Connect bank</button>
       </div>
       <RequestStatus {...result} label="Loading balances…" />
+      {result.data && <p className="fine-print">Test data from Plaid Sandbox, not real money.</p>}
       {result.data && <div className="live-balance-grid">
         <BalanceCard label="Available cash" balance={result.data.cash} />
         <BalanceCard label="Credit balance owed" balance={result.data.credit} />

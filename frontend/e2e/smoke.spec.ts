@@ -16,9 +16,9 @@ test('home page shows the backend status', async ({ page }) => {
 
 test('completes the sample flow and keeps the accepted plan after reload', async ({ page }) => {
   await page.goto('/')
-  await expect(page.getByRole('heading', { name: 'Welcome to Agentic Finances Companion' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Welcome to Agentic Finance Companion' })).toBeVisible()
   await expect(page.getByRole('navigation', { name: 'Main navigation' })).toHaveCount(0)
-  await page.getByRole('button', { name: 'Demo' }).click()
+  await page.getByRole('button', { name: 'Try the demo' }).click()
   await page.getByRole('button', { name: 'Connect sample bank' }).click()
   await page.getByRole('button', { name: 'Continue' }).click()
 
@@ -89,7 +89,7 @@ test('completes the sample flow and keeps the accepted plan after reload', async
 
   await page.getByRole('button', { name: 'Reset demo' }).click()
   await expect(navigation).toHaveCount(0)
-  await expect(page.getByRole('heading', { name: 'Welcome to Agentic Finances Companion' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Welcome to Agentic Finance Companion' })).toBeVisible()
 })
 
 test('opens Clerk authentication and completes the demo without a bank on mobile', async ({ page }) => {
@@ -108,7 +108,7 @@ test('opens Clerk authentication and completes the demo without a bank on mobile
   await page.getByRole('button', { name: 'Profile' }).click()
   await expect(page.getByText(profile.email)).toBeVisible()
   await page.getByRole('button', { name: 'Log out' }).click()
-  await page.getByRole('button', { name: 'Demo' }).click()
+  await page.getByRole('button', { name: 'Try the demo' }).click()
   await page.getByRole('button', { name: 'Skip for now' }).click()
   await page.getByRole('button', { name: 'Continue' }).click()
   await page.getByRole('button', { name: 'Continue' }).click()
@@ -135,7 +135,7 @@ test('opens Clerk authentication and completes the demo without a bank on mobile
 
 test('saving plan edits refreshes Overview and explains any remaining shortfall', async ({ page }) => {
   await page.goto('/')
-  await page.getByRole('button', { name: 'Demo' }).click()
+  await page.getByRole('button', { name: 'Try the demo' }).click()
   await page.getByRole('button', { name: 'Connect sample bank' }).click()
   await page.getByRole('button', { name: 'Continue' }).click()
   await page.getByRole('button', { name: 'Continue' }).click()

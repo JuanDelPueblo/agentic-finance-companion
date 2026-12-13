@@ -128,6 +128,15 @@ export function App({ onAuth, authMessage = 'Account sign-in is unavailable unti
   return (
     <>
       <main className={demo.step === 'welcome' ? 'main welcome-main' : 'main'}>
+        {demo.step !== 'welcome' && (
+          <div className="demo-banner" role="note">
+            <p><strong>Demo.</strong> You’re looking at sample data, not a real account.</p>
+            <div className="demo-banner-actions">
+              <button className="button button-small button-secondary" onClick={() => go('welcome')}>Exit demo</button>
+              <button className="button button-small button-primary" onClick={() => openAuth('Signup')}>Sign up</button>
+            </div>
+          </div>
+        )}
         {setupComplete && (
           <nav className="app-nav" aria-label="Main navigation">
             <button aria-current={currentPage === 'Home' ? 'page' : undefined} onClick={() => go('overview')}>
@@ -155,16 +164,16 @@ export function App({ onAuth, authMessage = 'Account sign-in is unavailable unti
           <section className="welcome">
             <div className="welcome-content">
               <h1 ref={heading} tabIndex={-1}>
-                <span className="welcome-lead">Welcome to</span>{' '}Agentic Finances Companion
+                <span className="welcome-lead">Welcome to</span>{' '}Agentic Finance Companion
               </h1>
-              <p className="intro">See what’s coming in, plan for what’s going out, and build a monthly plan around the way you get paid.</p>
+              <p className="intro">Connect your bank, and get a monthly budget that explains every number. It’s made for students and anyone whose income changes from month to month.</p>
               <div className="welcome-actions">
-                <button className="button button-primary" onClick={() => go('bank')}>Demo <span aria-hidden="true">→</span></button>
+                <button className="button button-primary" onClick={() => openAuth('Signup')}>Signup</button>
                 <button className="button button-secondary" onClick={() => openAuth('Login')}>Login</button>
-                <button className="button button-secondary" onClick={() => openAuth('Signup')}>Signup</button>
+                <button className="button button-secondary" onClick={() => go('bank')}>Try the demo <span aria-hidden="true">→</span></button>
               </div>
               {showAuthMessage && <p className="form-error" role="status">{authMessage}</p>}
-              <p className="fine-print">Explore with sample finances. No bank credentials needed.</p>
+              <p className="fine-print">The demo uses sample data and doesn’t need an account.</p>
             </div>
             <div className="welcome-preview" aria-hidden="true">
               <svg className="dashboard-icon" viewBox="0 0 64 64" fill="none">
