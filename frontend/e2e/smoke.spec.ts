@@ -92,15 +92,23 @@ test('completes the sample flow and keeps the accepted plan after reload', async
   await expect(page.getByRole('heading', { name: 'Welcome to Agentic Finances Companion' })).toBeVisible()
 })
 
-test('opens both account previews and completes the demo without a bank on mobile', async ({ page }) => {
+test('opens Clerk authentication and completes the demo without a bank on mobile', async ({ page }) => {
+  const profile = { user_id: 'user-1', email: 'alex@example.com', display_name: 'Alex' }
+  await page.route('**/api/auth/me', (route) => route.fulfill({ json: profile }))
+  await page.route('**/api/financial-state/**', (route) => route.fulfill({ json: { by_currency: [] } }))
   await page.setViewportSize({ width: 375, height: 812 })
   await page.goto('/')
   await page.getByRole('button', { name: 'Login' }).click()
-  await expect(page.getByRole('heading', { name: 'Login' })).toBeVisible()
-  await page.getByRole('button', { name: 'Back' }).click()
+  await expect(page.getByRole('dialog', { name: 'Sign in' })).toBeVisible()
+  await page.getByRole('button', { name: 'Cancel' }).click()
   await page.getByRole('button', { name: 'Signup' }).click()
-  await expect(page.getByRole('heading', { name: 'Signup' })).toBeVisible()
-  await page.getByRole('button', { name: 'Continue with sample profile' }).click()
+  await expect(page.getByRole('dialog', { name: 'Sign up' })).toBeVisible()
+  await page.getByRole('button', { name: 'Continue as test user' }).click()
+  await expect(page.getByText('Welcome, Alex.')).toBeVisible()
+  await page.getByRole('button', { name: 'Profile' }).click()
+  await expect(page.getByText(profile.email)).toBeVisible()
+  await page.getByRole('button', { name: 'Log out' }).click()
+  await page.getByRole('button', { name: 'Demo' }).click()
   await page.getByRole('button', { name: 'Skip for now' }).click()
   await page.getByRole('button', { name: 'Continue' }).click()
   await page.getByRole('button', { name: 'Continue' }).click()

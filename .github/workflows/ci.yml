@@ -219,6 +219,8 @@ jobs:
       - name: Log in to GHCR
         run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
       - name: Build and push
+        env:
+          VITE_CLERK_PUBLISHABLE_KEY: ${{ vars.VITE_CLERK_PUBLISHABLE_KEY }}
         run: |
           build() {
             docker build --label "org.opencontainers.image.source=$SOURCE" \
@@ -227,4 +229,4 @@ jobs:
             docker push --all-tags "$IMAGE_PREFIX-$1"
           }
           build backend backend
-          build frontend -f frontend/Dockerfile.prod frontend
+          build frontend --build-arg VITE_CLERK_PUBLISHABLE_KEY -f frontend/Dockerfile.prod frontend

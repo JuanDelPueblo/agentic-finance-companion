@@ -41,38 +41,34 @@ Compose builds the container connection URL from the `POSTGRES_*` settings.
 When running the API on the host, update `DATABASE_URL` to match any changes to
 the database credentials or published port.
 
+## Clerk authentication
+
+Use the same Clerk application for the browser and the API.
+
+- Set `CLERK_JWT_KEY` to the Clerk JWT verification public key and `CLERK_ISSUER` to the session token issuer in the root `.env`. Set `CLERK_AUTHORIZED_PARTIES` to a JSON array containing the exact frontend origins, such as `["http://localhost:5173"]`.
+- When using Compose, set `VITE_CLERK_PUBLISHABLE_KEY` in the root `.env`. When running Vite on the host, set it in `frontend/.env.local` instead. Restart the relevant services after changing these settings.
+- For the CI-built frontend image, set the repository's `VITE_CLERK_PUBLISHABLE_KEY` Actions variable before publishing. Configure the deployed origin in the API's `CLERK_AUTHORIZED_PARTIES`.
+
+The publishable key is embedded in the frontend bundle. The Demo remains available without Clerk configuration. See the [Clerk React quickstart](https://clerk.com/docs/react/getting-started/quickstart).
+
 ## Plaid Sandbox
 
-The Plaid Sandbox is Plaid's test environment with fake banks. Follow these steps to
-load Sandbox accounts and transactions into your local database without a frontend.
+The frontend uses Plaid Sandbox, which provides fake banks and transactions.
 
-You need Plaid Sandbox keys from the
-[Plaid dashboard](https://dashboard.plaid.com/developers/keys).
-
-1. Copy `.env.example` to `.env` if you don't have a `.env` yet.
-2. In `.env`, set `PLAID_CLIENT_ID` and `PLAID_SANDBOX_SECRET` to your Sandbox keys.
-3. Generate an encryption key with the command in `.env.example`, and set
-   `TOKEN_ENCRYPTION_KEY` to it.
-4. Start PostgreSQL from the repository root:
+1. Copy `.env.example` to `.env`. Fill in `PLAID_CLIENT_ID` and `PLAID_SANDBOX_SECRET` from the [Plaid dashboard](https://dashboard.plaid.com/developers/keys). Generate `TOKEN_ENCRYPTION_KEY` using the command in the example file. Configure Clerk as described above.
+2. Set `ANTHROPIC_API_KEY` for plan generation, or set `LLM_PROVIDER=openai` and `OPENAI_API_KEY`.
+3. Set `PLAID_WEBHOOK_URL` to a public HTTPS URL that forwards to the backend's `POST /api/plaid/webhook` route. Configure it before linking a bank so Plaid can notify the API when history is ready. For testing on your computer, forward that route through an HTTPS tunnel you control.
+4. Start the stack and apply migrations from the repository root.
 
     ```sh
-    docker compose up -d --wait db   # or: podman compose up -d --wait db
+    docker compose up --build -d
+    docker compose exec backend uv run alembic upgrade head
     ```
 
-5. Create the tables. From `backend/`, run:
+5. Open [localhost:5173](http://localhost:5173), choose **Signup**, and create a local test account. Choose **Connect bank** from Home or Profile. In Plaid Link, select **First Platypus Bank** and enter the Sandbox credentials `user_good` and `pass_good`. See [Plaid Sandbox](https://plaid.com/docs/sandbox/).
+6. Open **History** to see imported activity. Open **Plan** and choose **Generate plan**. If Plaid is still importing transaction history, wait for the webhook delivery and retry. See [Plaid Transactions webhooks](https://plaid.com/docs/transactions/webhooks/).
 
-    ```sh
-    uv run alembic upgrade head
-    ```
-
-6. Link a Sandbox bank:
-
-    ```sh
-    uv run python scripts/plaid_sandbox_link.py
-    ```
-
-    The script prints `Linked First Platypus Bank as item <id> with <n> transactions.`
-    The accounts and transactions are now in PostgreSQL, under a local test user.
+To seed the database from the command line, run `uv run python scripts/plaid_sandbox_link.py` from `backend/` after applying migrations. The script uses its own local test user.
 
 ## Plaid endpoints
 

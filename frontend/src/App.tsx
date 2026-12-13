@@ -43,9 +43,14 @@ function StepActions({ onBack, children }: { onBack?: () => void; children: Reac
   )
 }
 
-export function App() {
+export type AuthMode = 'Login' | 'Signup'
+
+export function App({ onAuth, authMessage = 'Account sign-in is unavailable until Clerk is configured.' }: {
+  onAuth?: (mode: AuthMode) => void
+  authMessage?: string
+} = {}) {
   const [demo, setDemo] = useState(loadDemo)
-  const [account, setAccount] = useState<'Login' | 'Signup' | null>(null)
+  const [showAuthMessage, setShowAuthMessage] = useState(false)
   const [planError, setPlanError] = useState('')
   const heading = useRef<HTMLHeadingElement>(null)
   const setupComplete = demo.accepted.length > 0
@@ -61,10 +66,10 @@ export function App() {
 
   useEffect(() => {
     heading.current?.focus()
-  }, [demo.step, account])
+  }, [demo.step])
 
   function go(step: Step) {
-    setAccount(null)
+    setShowAuthMessage(false)
     setPlanError('')
     setDemo((current) => ({ ...current, step }))
   }
@@ -113,11 +118,16 @@ export function App() {
     }))
   }
 
+  function openAuth(mode: AuthMode) {
+    if (onAuth) onAuth(mode)
+    else setShowAuthMessage(true)
+  }
+
   const title = (text: string) => <h1 ref={heading} tabIndex={-1}>{text}</h1>
 
   return (
     <>
-      <main className={demo.step === 'welcome' && !account ? 'main welcome-main' : 'main'}>
+      <main className={demo.step === 'welcome' ? 'main welcome-main' : 'main'}>
         {setupComplete && (
           <nav className="app-nav" aria-label="Main navigation">
             <button aria-current={currentPage === 'Home' ? 'page' : undefined} onClick={() => go('overview')}>
@@ -141,7 +151,7 @@ export function App() {
             </button>
           </nav>
         )}
-        {demo.step === 'welcome' && !account && (
+        {demo.step === 'welcome' && (
           <section className="welcome">
             <div className="welcome-content">
               <h1 ref={heading} tabIndex={-1}>
@@ -150,9 +160,10 @@ export function App() {
               <p className="intro">See what’s coming in, plan for what’s going out, and build a monthly plan around the way you get paid.</p>
               <div className="welcome-actions">
                 <button className="button button-primary" onClick={() => go('bank')}>Demo <span aria-hidden="true">→</span></button>
-                <button className="button button-secondary" onClick={() => setAccount('Login')}>Login</button>
-                <button className="button button-secondary" onClick={() => setAccount('Signup')}>Signup</button>
+                <button className="button button-secondary" onClick={() => openAuth('Login')}>Login</button>
+                <button className="button button-secondary" onClick={() => openAuth('Signup')}>Signup</button>
               </div>
+              {showAuthMessage && <p className="form-error" role="status">{authMessage}</p>}
               <p className="fine-print">Explore with sample finances. No bank credentials needed.</p>
             </div>
             <div className="welcome-preview" aria-hidden="true">
@@ -163,21 +174,6 @@ export function App() {
                 <rect x="36" y="31" width="21" height="26" rx="4" />
               </svg>
             </div>
-          </section>
-        )}
-        {demo.step === 'welcome' && account && (
-          <section className="screen">
-            {title(account)}
-            <p className="intro">
-              {account === 'Login'
-                ? 'Try signing in as the sample user.'
-                : 'Explore the setup flow with a sample profile.'} The demo uses fictional account data.
-            </p>
-            <StepActions onBack={() => setAccount(null)}>
-              <button className="button button-primary" onClick={() => go('bank')}>
-                {account === 'Login' ? 'Continue as demo user' : 'Continue with sample profile'}
-              </button>
-            </StepActions>
           </section>
         )}
         {demo.step === 'bank' && (
