@@ -12,7 +12,7 @@ from typing import Any
 from app.planning.schemas import SAVINGS, PlanningContext, PlanProposal
 
 # Bump when a rule changes, so stored validations say which rules they used.
-VALIDATOR_VERSION = "2"
+VALIDATOR_VERSION = "3"
 
 MONEY = re.compile(r"^\d+\.\d{2}$")
 # A dollar amount in the summary: "$1,234.50", "$ 80", "$61,569".
@@ -72,7 +72,7 @@ def validate_plan(proposal: PlanProposal, context: PlanningContext) -> list[str]
             elif allocation.goal not in goal_names:
                 problems.append(f"{where}.goal {allocation.goal!r} is not one of the goals.")
 
-    # Essentials: never planned below what they cost last month, unless that's impossible.
+    # Essentials: cover the remaining minimums unless the available funding cannot do so.
     essential_categories = {m.category for m in context.essential_minimums}
     if Decimal(context.shortfall) > 0:
         # Every dollar available goes to the essentials, and the user is told the gap.
@@ -103,8 +103,8 @@ def validate_plan(proposal: PlanProposal, context: PlanningContext) -> list[str]
             )
             if planned < Decimal(minimum.amount):
                 problems.append(
-                    f"{minimum.category} gets {planned}, but it cost {minimum.amount} last "
-                    "month; plan at least that much."
+                    f"{minimum.category} gets {planned}, but its remaining essential minimum is "
+                    f"{minimum.amount}; plan at least that much."
                 )
 
     if not context.user_note and proposal.reply:

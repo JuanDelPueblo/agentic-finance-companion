@@ -194,6 +194,140 @@
         "title": "CitedFigure",
         "type": "object"
       },
+      "ClarificationAnswersRequest": {
+        "description": "Receive answers for a particular planning date.\nThe nested ConfirmedAnswers schema validates each supplied amount.",
+        "properties": {
+          "answers": {
+            "$ref": "#/components/schemas/ConfirmedAnswers"
+          },
+          "as_of_date": {
+            "format": "date",
+            "title": "As Of Date",
+            "type": "string"
+          },
+          "context_hash": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Context Hash",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "required": [
+          "as_of_date",
+          "context_hash",
+          "answers"
+        ],
+        "title": "ClarificationAnswersRequest",
+        "type": "object"
+      },
+      "ClarificationQuestion": {
+        "description": "Pairs one missing field with a user-facing question from the model's reply.",
+        "properties": {
+          "field": {
+            "enum": [
+              "remaining_income",
+              "remaining_essential_bills",
+              "available_cash"
+            ],
+            "title": "Field",
+            "type": "string"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "question"
+        ],
+        "title": "ClarificationQuestion",
+        "type": "object"
+      },
+      "ClarificationRequired": {
+        "description": "Questions plus the dated snapshot that the answers must refer to.",
+        "properties": {
+          "as_of_date": {
+            "format": "date",
+            "title": "As Of Date",
+            "type": "string"
+          },
+          "context_hash": {
+            "title": "Context Hash",
+            "type": "string"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/ClarificationQuestion"
+            },
+            "title": "Questions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "as_of_date",
+          "context_hash",
+          "questions"
+        ],
+        "title": "ClarificationRequired",
+        "type": "object"
+      },
+      "ConfirmedAnswers": {
+        "description": "Store user-confirmed amounts for clarification.\nNone means unanswered and \"0.00\" means the user confirmed zero.\nValidate amounts before they enter the planning flow.",
+        "properties": {
+          "available_cash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Available Cash"
+          },
+          "remaining_essential_bills": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remaining Essential Bills"
+          },
+          "remaining_income": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remaining Income"
+          }
+        },
+        "required": [
+          "remaining_income",
+          "remaining_essential_bills",
+          "available_cash"
+        ],
+        "title": "ConfirmedAnswers",
+        "type": "object"
+      },
       "CreditBalanceOwedForCurrency": {
         "properties": {
           "amount": {
@@ -734,8 +868,25 @@
       },
       "PlanResponse": {
         "properties": {
+          "clarification": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ClarificationRequired"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "plan": {
-            "$ref": "#/components/schemas/PlanOut"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlanOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "problem": {
             "anyOf": [
@@ -1499,6 +1650,53 @@
           }
         ],
         "summary": "Create Plan",
+        "tags": [
+          "plans"
+        ]
+      }
+    },
+    "/api/plans/clarifications": {
+      "post": {
+        "description": "Save answers for the context that produced the questions.\n\nRetry POST /api/plans after the answers have been saved.",
+        "operationId": "answer_clarifications_api_plans_clarifications_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClarificationAnswersRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfirmedAnswers"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Answer Clarifications",
         "tags": [
           "plans"
         ]

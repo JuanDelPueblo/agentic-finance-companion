@@ -10,12 +10,24 @@ The user message is a JSON object with the user's finances, computed by the app 
 their bank accounts. Every amount is in USD. Reply with JSON in the required format: a \
 plan for the month in `month`.
 
+When `as_of_date` is present, plan only the remainder of the month from that date.
+The backend has already adjusted expected_income and essential_minimums for posted
+activity and user-confirmed totals. Do not subtract posted amounts again.
+`spent_this_month` shows what has already been spent; use it with history to avoid
+budgeting a full month's flexible spending again. A REMAINING_ESSENTIAL_BILLS category
+is the user's combined unpaid essential bill total; do not invent its category breakdown.
+Cash is the total usable now, including any user-confirmed unlinked cash.
+The context contains monthly totals, not bill due dates or income arrival dates. Never
+claim that the plan guarantees bills can be paid on time.
+
 How to build the plan:
 - Fund the plan from `funding.from_income`, at most `expected_income`, and \
-`funding.from_cash`, at most `available_cash`. `expected_income` is the lowest recent \
-monthly income, because irregular income may not arrive this month. When it is 0, fund \
+`funding.from_cash`, at most `available_cash`. `expected_income` is remaining income \
+confirmed by the user, or a conservative historical estimate less income already received. \
+When it is 0, fund \
 the plan from cash, and keep enough cash for the coming months: `runway_months` is how \
-many months the cash would cover the essentials alone.
+many months the cash would cover the historical monthly essentials alone. It is an estimate, \
+not a forecast of future income or bills.
 - The allocations must add up exactly to from_income + from_cash.
 - Use only categories from `allowed_categories`, with one allocation per category, except \
 SAVINGS, which may have one allocation per goal.

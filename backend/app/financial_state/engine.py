@@ -46,6 +46,7 @@ async def _get_monthly_transaction_rows(
     month: date,
     *,
     income_only: bool = False,
+    through_date: date | None = None,
 ):
     month_start = month.replace(day=1)  # date(2026, 11, 1) 11 being the month
     # monthrange returns (first weekday, days in month), e.g. (6, 30).
@@ -69,6 +70,11 @@ async def _get_monthly_transaction_rows(
             Transaction.sync_state == "posted",
         )
     )
+
+    # Include transactions from date provided and earlier
+    # Useful when getting current month and future as not passed yet
+    if through_date is not None:
+        query = query.where(Transaction.posted_date <= through_date)
 
     if income_only:
         query = query.where(
@@ -183,11 +189,11 @@ async def get_credit_balance_owed(session: AsyncSession, user_id: UUID) -> Credi
 
 
 async def get_monthly_income(
-    session: AsyncSession,
-    user_id: UUID,
-    month: date,
+    session: AsyncSession, user_id: UUID, month: date, *, through_date: date | None = None
 ) -> MonthlyAmountSummary:
-    rows = await _get_monthly_transaction_rows(session, user_id, month, income_only=True)
+    rows = await _get_monthly_transaction_rows(
+        session, user_id, month, income_only=True, through_date=through_date
+    )
 
     amounts_by_currency: dict[str, list[Decimal]] = {}
     unknown_currency_transactions = 0
@@ -229,8 +235,15 @@ async def _group_monthly_spending(
     session: AsyncSession,
     user_id: UUID,
     month: date,
+    *,
+    through_date: date | None = None,
 ) -> tuple[dict[str, dict[str, list[Decimal]]], int]:
-    rows = await _get_monthly_transaction_rows(session, user_id, month)
+    rows = await _get_monthly_transaction_rows(
+        session,
+        user_id,
+        month,
+        through_date=through_date,
+    )
 
     spending_by_currency: dict[str, dict[str, list[Decimal]]] = {}
     unknown_currency_transactions = 0
@@ -257,9 +270,14 @@ async def get_monthly_spending(
     session: AsyncSession,
     user_id: UUID,
     month: date,
+    *,
+    through_date: date | None = None,
 ) -> MonthlyAmountSummary:
     spending_by_currency, unknown_currency_transactions = await _group_monthly_spending(
-        session, user_id, month
+        session,
+        user_id,
+        month,
+        through_date=through_date,
     )
 
     by_currency_schemas = []
@@ -330,9 +348,14 @@ async def get_category_breakdown(
     session: AsyncSession,
     user_id: UUID,
     month: date,
+    *,
+    through_date: date | None = None,
 ) -> CategoryBreakdownSummary:
     spending_by_currency, unknown_currency_transactions = await _group_monthly_spending(
-        session, user_id, month
+        session,
+        user_id,
+        month,
+        through_date=through_date,
     )
 
     by_currency_schemas = []

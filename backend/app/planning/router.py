@@ -12,11 +12,28 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.db import Settings, get_session
 from app.dependencies import get_current_user_id
 from app.llm import DEFAULT_MODELS, LLMError, generate
-from app.models import FinancialState, PlaidItem, Plan, PlanValidation
+from app.models import FinancialState, PlaidItem, Plan, PlanValidation, User
 from app.plaid.sync import HISTORY_COMPLETE
-from app.planning.context import CONTEXT_VERSION, build_context, context_hash
+from app.planning.context import (
+    CONTEXT_VERSION,
+    build_clarification_context,
+    build_context,
+    clarification_context_hash,
+    context_hash,
+    load_confirmed_answers,
+    save_confirmed_answers,
+)
+from app.planning.missing_context import detect_missing_context
 from app.planning.prompt import PLANNER_PROMPT
-from app.planning.schemas import PlanOut, PlanProposal, PlanRequest, PlanResponse
+from app.planning.schemas import (
+    ClarificationAnswersRequest,
+    ClarificationRequired,
+    ConfirmedAnswers,
+    PlanOut,
+    PlanProposal,
+    PlanRequest,
+    PlanResponse,
+)
 from app.planning.validator import VALIDATOR_VERSION, validate_plan
 
 logger = logging.getLogger(__name__)
@@ -52,7 +69,32 @@ async def create_plan(
             "Your bank history is still loading. Try again in a minute.",
         )
     note = body.note if body else None
-    context = await build_context(session, user_id, datetime.now(UTC).date(), note)
+    today = datetime.now(UTC).date()
+    unanswered = ConfirmedAnswers(
+        remaining_income=None, remaining_essential_bills=None, available_cash=None
+    )
+    clarification = await build_clarification_context(session, user_id, today, unanswered, note)
+    clarification.confirmed = await load_confirmed_answers(session, user_id, clarification)
+    try:
+        detected = await detect_missing_context(clarification)
+    except (LLMError, RuntimeError, anthropic.APIError, openai.APIError) as error:
+        logger.warning("Clarification LLM call failed: %r", error)
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "The assistant could not check for missing information. Please try again.",
+        ) from error
+    if detected.questions:
+        return PlanResponse(
+            updated=False,
+            problem="Please answer these questions before making a new plan.",
+            plan=await _latest_plan(session, user_id),
+            clarification=ClarificationRequired(
+                as_of_date=today,
+                context_hash=clarification_context_hash(clarification),
+                questions=detected.questions,
+            ),
+        )
+    context = await build_context(session, user_id, today, note, clarification=clarification)
     state = FinancialState(
         user_id=user_id,
         input_hash=context_hash(context),
@@ -96,6 +138,39 @@ async def create_plan(
     await session.commit()
     await session.refresh(plan)
     return PlanResponse(updated=True, problem=None, plan=_plan_out(plan))
+
+
+@router.post("/clarifications")
+async def answer_clarifications(
+    user_id: CurrentUserId,
+    session: Session,
+    body: ClarificationAnswersRequest,
+) -> ConfirmedAnswers:
+    """Save answers for the context that produced the questions.
+
+    Retry POST /api/plans after the answers have been saved.
+    """
+    today = datetime.now(UTC).date()
+    if body.as_of_date != today:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "These questions have expired. Request a plan again."
+        )
+    if not any(value is not None for value in body.answers.model_dump().values()):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Provide at least one answer.")
+    # Serialize answer submissions for this user so partial answers cannot overwrite each other.
+    await session.scalar(select(User).where(User.user_id == user_id).with_for_update())
+    unanswered = ConfirmedAnswers(
+        remaining_income=None, remaining_essential_bills=None, available_cash=None
+    )
+    context = await build_clarification_context(session, user_id, today, unanswered, body.note)
+    if clarification_context_hash(context) != body.context_hash:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "Your planning information changed. Request a plan again before answering.",
+        )
+    confirmed = await save_confirmed_answers(session, user_id, context, body.answers)
+    await session.commit()
+    return confirmed
 
 
 def _model_name() -> str:
