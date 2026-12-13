@@ -12,7 +12,7 @@ from typing import Any
 from app.planning.schemas import SAVINGS, PlanningContext, PlanProposal
 
 # Bump when a rule changes, so stored validations say which rules they used.
-VALIDATOR_VERSION = "2"
+VALIDATOR_VERSION = "4"
 
 MONEY = re.compile(r"^\d+\.\d{2}$")
 # A dollar amount in the summary: "$1,234.50", "$ 80", "$61,569".
@@ -72,15 +72,29 @@ def validate_plan(proposal: PlanProposal, context: PlanningContext) -> list[str]
             elif allocation.goal not in goal_names:
                 problems.append(f"{where}.goal {allocation.goal!r} is not one of the goals.")
 
-    # Essentials: never planned below what they cost last month, unless that's impossible.
+    # Use the confirmed gap when available and otherwise use the provisional estimate.
+    shortfall_value = context.shortfall
+    shortfall_field = "shortfall"
+    if shortfall_value is None:
+        shortfall_value = context.estimated_shortfall
+        shortfall_field = "estimated_shortfall"
+        if "estimate" not in proposal.summary.lower():
+            problems.append("The summary must say that this plan uses estimates.")
+
+    # An unknown value cannot be compared with zero or treated as no shortage.
+    if shortfall_value is None:
+        problems.append("The remaining-month shortfall is unknown and no estimate is available.")
+        return problems
+
+    # Essentials must be covered unless the selected funding cannot cover them.
     essential_categories = {m.category for m in context.essential_minimums}
-    if Decimal(context.shortfall) > 0:
+    if Decimal(shortfall_value) > 0:
         # Every dollar available goes to the essentials, and the user is told the gap.
         available = Decimal(context.expected_income) + Decimal(context.available_cash)
         funded = None if from_income is None or from_cash is None else from_income + from_cash
         if funded is not None and funded != available:
             problems.append(
-                f"The essentials cost {context.shortfall} more than the money available, so "
+                f"The essential minimums exceed the selected funding by {shortfall_value}, so "
                 f"fund the plan with all of it: expected_income + available_cash = {available}."
             )
         for i, allocation in enumerate(proposal.allocations):
@@ -89,8 +103,15 @@ def validate_plan(proposal: PlanProposal, context: PlanningContext) -> list[str]
                     f"allocations[{i}]: while there is a shortfall, allocate only to the "
                     "categories in essential_minimums."
                 )
-        if not any(figure.field == "shortfall" for figure in proposal.cited_figures):
-            problems.append('Tell the user about the shortfall and cite it as "shortfall".')
+        shortfall_is_cited = False
+        for figure in proposal.cited_figures:
+            if figure.field == shortfall_field:
+                shortfall_is_cited = True
+                break
+        if not shortfall_is_cited:
+            problems.append(
+                f'Tell the user about the shortfall and cite it as "{shortfall_field}".'
+            )
     else:
         for minimum in context.essential_minimums:
             planned = sum(
@@ -103,8 +124,8 @@ def validate_plan(proposal: PlanProposal, context: PlanningContext) -> list[str]
             )
             if planned < Decimal(minimum.amount):
                 problems.append(
-                    f"{minimum.category} gets {planned}, but it cost {minimum.amount} last "
-                    "month; plan at least that much."
+                    f"{minimum.category} gets {planned}, but its remaining essential minimum is "
+                    f"{minimum.amount}; plan at least that much."
                 )
 
     if not context.user_note and proposal.reply:
