@@ -129,3 +129,57 @@ class PlanResponse(BaseModel):
     # Why no new plan was made, for the user; None when `updated` is True.
     problem: str | None
     plan: PlanOut
+
+
+# Missing Context 
+
+MissingContextField = Literal[
+    # Missing context questions topics currently supported for DEMO
+    "remaining_income",
+    "remaining_essential_bills",
+    "available_cash"
+]
+
+class LinkedCash(BaseModel):
+    """Plaid balance summary showing visible cash and missing linked account balances."""
+    amount: str | None
+    included_accounts: int
+    missing_balance_accounts: int
+
+class PostedActivity(BaseModel):
+    """Posted Plaid transaction totals showing income received and spending so far."""
+    posted_income: str
+    posted_income_count: int
+    posted_spending: str
+    speding_by_category: dict[str,str]
+
+class HistoricalActivity(PostedActivity):
+    """Prior-month Plaid transaction totals that help identify recurring income and bills."""
+    month: date
+
+class ConfirmedAnswers(BaseModel):
+    """Amounts from the user's answers that the detector can treat as settled.
+    0.0 means a known 0, while None is a unknown amount.
+    """
+    remaining_income: str | None
+    remaining_essential_bills: str | None
+    available_cash: str | None
+
+class ClarificationContext(BaseModel):
+    """Dated detector input from backend summaries, confirmed answers, and the user's note."""
+    as_of_date: date
+    currency: Literal["USD"]
+    linked_cash: LinkedCash
+    history: list[HistoricalActivity]
+    month_to_date: PostedActivity
+    confirmed: ConfirmedAnswers
+    user_note: str | None
+
+class ClarificationQuestion(BaseModel):
+    """Pairs one missing field with a user-facing question from the model's reply."""
+    field: MissingContextField
+    question: str
+
+class ClarificationResult(BaseModel):
+    """Holds the validated questions from the model. An empty list lets planning proceed."""
+    questions: list[ClarificationQuestion]
