@@ -54,7 +54,7 @@ def recorded_reply(context: PlanningContext) -> PlanProposal:
                  "reason": "Food, as last month.", "goal": None},
             ],
             "summary": f"No income is expected, so $800.00 of your ${context.available_cash} "
-            "in cash covers rent and food.",
+            "in cash covers rent and food. This plan uses estimates.",
             "reply": "",
             "cited_figures": [{"field": "available_cash", "value": context.available_cash}],
         }
@@ -490,3 +490,116 @@ async def test_clarification_keeps_previous_plan_without_saving_a_new_one(
     assert body["updated"] is False and body["clarification"] is not None
     assert body["plan"]["plan_id"] == first["plan"]["plan_id"]
     assert await session.scalar(select(func.count()).select_from(FinancialState)) == before
+
+
+@pytest.mark.parametrize(
+    ("connection_status", "expected_message"),
+    [
+        ("login_required", "Reconnect your bank"),
+        ("disconnected", "Link your bank again"),
+        ("unknown", "Reconnect your bank"),
+    ],
+)
+@pytest.mark.parametrize("endpoint", ["/api/plans", "/api/plans/clarifications"])
+async def test_unhealthy_bank_connections_block_planning_and_answers(
+    client: AsyncClient,
+    session: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    connection_status: str,
+    expected_message: str,
+    endpoint: str,
+) -> None:
+    from app.models import UserContext
+
+    user = await add_user(session)
+    await seed(session, user)
+    item = await session.scalar(select(PlaidItem).where(PlaidItem.user_id == user.user_id))
+    item.connection_status = connection_status
+    # Connection repair takes precedence over a history-loading message.
+    item.history_status = "INITIAL_UPDATE_COMPLETE"
+    await session.flush()
+    detector = AsyncMock()
+    planner = AsyncMock()
+    monkeypatch.setattr(planning_router, "detect_missing_context", detector)
+    monkeypatch.setattr(planning_router, "generate", planner)
+    body = {}
+    if endpoint == "/api/plans/clarifications":
+        body = {
+            "as_of_date": datetime.now(UTC).date().isoformat(),
+            "context_hash": "0" * 64,
+            "answers": {
+                "remaining_income": "0.00",
+                "remaining_essential_bills": None,
+                "available_cash": None,
+            },
+        }
+
+    response = await client.post(endpoint, headers=signed_in(user), json=body)
+
+    assert response.status_code == 409
+    assert expected_message in response.json()["detail"]
+    detector.assert_not_awaited()
+    planner.assert_not_awaited()
+    assert await session.scalar(select(func.count()).select_from(FinancialState)) == 0
+    assert await session.scalar(select(func.count()).select_from(UserContext)) == 0
+
+
+async def test_another_users_broken_connection_does_not_block_planning(
+    client: AsyncClient, session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    user = await add_user(session)
+    other = await add_user(session)
+    await seed(session, user)
+    other_item = await add_item(session, other)
+    other_item.connection_status = "disconnected"
+    await session.flush()
+    llm_replies(monkeypatch, fail=False)
+
+    response = await client.post("/api/plans", headers=signed_in(user))
+
+    assert response.status_code == 200
+    assert response.json()["updated"] is True
+
+
+async def test_saved_snapshot_distinguishes_unknown_shortfall_from_zero_estimate(
+    client: AsyncClient, session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    user = await add_user(session)
+    await seed(session, user)
+    llm_replies(monkeypatch, fail=False)
+
+    response = await client.post("/api/plans", headers=signed_in(user))
+
+    assert response.status_code == 200
+    assert "estimates" in response.json()["plan"]["summary"]
+    state = await session.scalar(
+        select(FinancialState).where(FinancialState.user_id == user.user_id)
+    )
+    assert state.state_snapshot["shortfall"] is None
+    assert state.state_snapshot["estimated_shortfall"] == "0.00"
+    assert state.engine_version == "3"
+
+
+async def test_answer_submission_waits_for_complete_bank_history(
+    client: AsyncClient, session: AsyncSession
+) -> None:
+    user = await add_user(session)
+    await seed(session, user)
+    item = await session.scalar(select(PlaidItem).where(PlaidItem.user_id == user.user_id))
+    item.history_status = "INITIAL_UPDATE_COMPLETE"
+    await session.flush()
+    response = await client.post(
+        "/api/plans/clarifications",
+        headers=signed_in(user),
+        json={
+            "as_of_date": datetime.now(UTC).date().isoformat(),
+            "context_hash": "0" * 64,
+            "answers": {
+                "remaining_income": "0.00",
+                "remaining_essential_bills": None,
+                "available_cash": None,
+            },
+        },
+    )
+    assert response.status_code == 409
+    assert "history is still loading" in response.json()["detail"]

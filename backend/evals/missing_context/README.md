@@ -58,9 +58,19 @@ including unlinked/restricted-fund adjustments. It is not added to linked balanc
 A confirmed unpaid-bill total replaces the historical bill estimate in one aggregate
 `REMAINING_ESSENTIAL_BILLS` category: the backend does not invent a breakdown. Without
 that answer, each historical essential category is reduced by posted payments in that
-category, floored at zero. Shortfall uses the resulting remaining totals. Cash runway
+category, floored at zero. `estimated_shortfall` uses these provisional remaining totals.
+`shortfall` stays null until all three totals have been confirmed by the user. Confirmed
+zero amounts count as answers. This deliberately keeps the confirmed result unknown even
+when linked cash is visible but the total usable cash has not been confirmed. A plan
+using estimates must say so in its summary and cite `estimated_shortfall` when discussing
+a provisional gap. Cash runway
 uses historical full-month essential spending, not the shrinking unpaid portion of this
 month. Calculations use Decimal and all generated plans pass the existing validator.
+
+Both planning and answer submission check bank readiness first. An unhealthy connection
+returns 409 with instructions to reconnect. A disconnected bank returns 409 with
+instructions to link it again. Incomplete history returns a separate loading message.
+No detector or planner call is made while a bank connection needs attention.
 
 A detector refusal, invalid output, or provider outage returns 503 and cannot bypass
 clarification. Missing answers alone do not force a question; the model considers the
@@ -128,3 +138,36 @@ and fixture/prompt hashes so subsequent runs can be compared without changing la
 
 Local validation completed with 124 backend tests passing and 2 skipped, using isolated
 PostgreSQL. Backend lint, formatting, and whitespace checks also passed.
+
+The recorded detector evaluation above used context version 2. The later connection and
+shortfall-uncertainty changes use context version 3 and validator version 4. They do not
+change the detector prompt, input summaries, or the recorded field-key predictions.
+
+The connection and uncertainty follow-up passed the full backend suite with 141 tests
+passing and 2 skipped. Backend lint, formatting, and whitespace checks also passed.
+
+## Follow-up live verification
+
+The [context version 3 detector run](results/anthropic-2026-12-13-context-v3.json)
+completed on 2026-12-13 with the same Anthropic model and unchanged labeled profiles.
+Precision was 93.55% and recall was 100%. There were 29 true positives, 2 false positives,
+0 false negatives, 28/30 exact matches, and no API errors. The unnecessary questions in
+this run concerned available cash in `income_gig_other_account` and
+`bills_off_account_rent`. Aggregate scores matched the previous run, although one
+false-positive profile changed. The rules baseline remained at 100% precision and
+51.72% recall with 17/30 exact matches.
+
+The [live planning report](results/planning-followups-2026-12-13.json) exercises the actual
+`create_plan` route function using synthetic data in an isolated PostgreSQL database.
+Both the detector and planner use real Anthropic calls. HTTP authentication is covered
+separately by the backend integration suite. Context version 3 and validator version 4
+were used.
+
+| Case | Unpaid essentials | Remaining income | Usable cash | Confirmed gap | Estimated gap | Allocated |
+|---|---:|---:|---:|---:|---:|---:|
+| All totals confirmed | $800 | $400 | $250 confirmed | $150 | $150 | $650 |
+| Usable cash unconfirmed | $800 | $400 | $250 linked balance | Unknown | $150 | $650 |
+
+Both generated plans passed the real deterministic validator. The estimated case kept
+`shortfall` null and explicitly disclosed estimates in the summary. This checks both
+remaining-month arithmetic and uncertainty handling without using real user bank data.

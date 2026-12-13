@@ -184,3 +184,47 @@ async def test_evaluation_stops_after_provider_account_failure(monkeypatch) -> N
     assert result["metrics"]["passed"] is False
     assert result["metrics"]["metrics_valid"] is False
     assert result["profiles"][1]["error"].startswith("not_run:")
+
+
+@pytest.mark.parametrize(
+    "missing_field",
+    ["remaining_income", "remaining_essential_bills", "available_cash"],
+)
+def test_shortfall_is_unknown_when_one_total_is_unconfirmed(missing_field: str) -> None:
+    context = detector_context()
+    answers = {
+        "remaining_income": "400.00",
+        "remaining_essential_bills": "800.00",
+        "available_cash": "250.00",
+    }
+    answers[missing_field] = None
+    context.confirmed = ConfirmedAnswers.model_validate(answers)
+
+    result = apply_clarification(CONTEXT, context)
+
+    assert result.shortfall is None
+    assert result.estimated_shortfall is not None
+    assert result.model_dump(mode="json")["shortfall"] is None
+
+
+def test_confirmed_remaining_month_totals_produce_the_exact_gap() -> None:
+    context = detector_context()
+    context.confirmed = ConfirmedAnswers(
+        remaining_income="400.00",
+        remaining_essential_bills="800.00",
+        available_cash="250.00",
+    )
+
+    result = apply_clarification(CONTEXT, context)
+
+    assert result.shortfall == "150.00"
+    assert result.estimated_shortfall == "150.00"
+
+
+def test_zero_estimate_does_not_turn_an_unknown_gap_into_confirmed_zero() -> None:
+    context = detector_context()
+
+    result = apply_clarification(CONTEXT, context)
+
+    assert result.shortfall is None
+    assert result.estimated_shortfall == "0.00"

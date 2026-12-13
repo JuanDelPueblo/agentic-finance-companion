@@ -1,0 +1,294 @@
+{
+  "created_at": "2026-12-13T15:19:37.661133+00:00",
+  "provider": "anthropic",
+  "model": "claude-haiku-5-5",
+  "context_version": "3",
+  "validator_version": "4",
+  "method": "Production create_plan route function with synthetic isolated PostgreSQL data and real detector/planner calls. HTTP authentication is covered by the backend integration suite.",
+  "cases": [
+    {
+      "case": "confirmed_shortfall",
+      "answers": {
+        "remaining_income": "400.00",
+        "remaining_essential_bills": "800.00",
+        "available_cash": "250.00"
+      },
+      "response": {
+        "updated": true,
+        "problem": null,
+        "plan": {
+          "plan_id": "10ed9fb2-0ee6-4eb9-b4e7-1f535e01fd6d",
+          "month": "2026-12-01",
+          "created_at": "2026-12-13T15:19:48.126466Z",
+          "funding": {
+            "from_income": "400.00",
+            "from_cash": "250.00"
+          },
+          "allocations": [
+            {
+              "category": "REMAINING_ESSENTIAL_BILLS",
+              "kind": "essential",
+              "amount": "650.00",
+              "reason": "All income and savings go to remaining bills, since they total $800.00 and cannot be fully covered.",
+              "goal": null
+            }
+          ],
+          "summary": "You can put $650.00 toward bills this month: $400.00 from income and $250.00 from savings. Remaining bills total $800.00, which leaves a $150.00 gap, so flexible spending like food and drink should stop until bills are covered. The financial aid office can help with the gap, but this plan can't guarantee every bill will be paid on time.",
+          "reply": "I made this plan cautious by sending all income and savings to remaining bills and cutting flexible spending. The financial aid office can help with the $150.00 gap.",
+          "cited_figures": [
+            {
+              "field": "shortfall",
+              "value": "150.00"
+            },
+            {
+              "field": "essential_minimums[0].amount",
+              "value": "800.00"
+            },
+            {
+              "field": "expected_income",
+              "value": "400.00"
+            },
+            {
+              "field": "available_cash",
+              "value": "250.00"
+            }
+          ]
+        },
+        "clarification": null
+      },
+      "planning_context": {
+        "month": "2026-12-01",
+        "as_of_date": "2026-12-13",
+        "spent_this_month": [
+          {
+            "category": "FOOD_AND_DRINK",
+            "amount": "100.00"
+          }
+        ],
+        "currency": "USD",
+        "available_cash": "250.00",
+        "credit_balance_owed": "0.00",
+        "history": [
+          {
+            "month": "2026-09-01",
+            "income": "1600.00",
+            "spending": "1000.00",
+            "categories": [
+              {
+                "category": "RENT_AND_UTILITIES",
+                "amount": "800.00"
+              },
+              {
+                "category": "FOOD_AND_DRINK",
+                "amount": "200.00"
+              }
+            ]
+          },
+          {
+            "month": "2026-10-01",
+            "income": "1600.00",
+            "spending": "1000.00",
+            "categories": [
+              {
+                "category": "RENT_AND_UTILITIES",
+                "amount": "800.00"
+              },
+              {
+                "category": "FOOD_AND_DRINK",
+                "amount": "200.00"
+              }
+            ]
+          },
+          {
+            "month": "2026-11-01",
+            "income": "1600.00",
+            "spending": "1000.00",
+            "categories": [
+              {
+                "category": "RENT_AND_UTILITIES",
+                "amount": "800.00"
+              },
+              {
+                "category": "FOOD_AND_DRINK",
+                "amount": "200.00"
+              }
+            ]
+          }
+        ],
+        "expected_income": "400.00",
+        "essential_minimums": [
+          {
+            "category": "REMAINING_ESSENTIAL_BILLS",
+            "amount": "800.00"
+          }
+        ],
+        "essential_total": "800.00",
+        "shortfall": "150.00",
+        "estimated_shortfall": "150.00",
+        "runway_months": "0.3",
+        "allowed_categories": [
+          "FOOD_AND_DRINK",
+          "LOAN_PAYMENTS",
+          "REMAINING_ESSENTIAL_BILLS",
+          "RENT_AND_UTILITIES",
+          "SAVINGS"
+        ],
+        "goals": [],
+        "user_note": "Please make a cautious plan for the remainder of this month."
+      },
+      "validation_problems": [],
+      "planner_attempts_saved": 1,
+      "checks": {
+        "plan_generated": true,
+        "validator_passed": true,
+        "estimated_gap_is_150": true,
+        "confirmed_gap_is_150": true,
+        "funding_and_allocations_equal_650": true
+      },
+      "passed": true
+    },
+    {
+      "case": "estimated_shortfall",
+      "answers": {
+        "remaining_income": "400.00",
+        "remaining_essential_bills": "800.00",
+        "available_cash": null
+      },
+      "response": {
+        "updated": true,
+        "problem": null,
+        "plan": {
+          "plan_id": "dbae01fa-aa94-4692-afef-2c9d19f92d5b",
+          "month": "2026-12-01",
+          "created_at": "2026-12-13T15:19:58.191250Z",
+          "funding": {
+            "from_income": "400.00",
+            "from_cash": "250.00"
+          },
+          "allocations": [
+            {
+              "category": "REMAINING_ESSENTIAL_BILLS",
+              "kind": "essential",
+              "amount": "650.00",
+              "reason": "Puts all remaining income and savings toward unpaid essential bills, since the estimated gap means there is no room for other spending.",
+              "goal": null
+            }
+          ],
+          "summary": "You can put $650.00 toward this month's remaining bills: $400.00 from income and $250.00 from savings. Remaining essential bills are estimated at $800.00, which leaves an estimated gap of $150.00, so this plan uses estimates rather than confirmed totals, and the financial aid office can help with the gap. Because money is tight, the plan puts every available dollar toward essential bills and leaves nothing for other spending, though this does not guarantee bills will be paid on time.",
+          "reply": "Yes, the plan is cautious: all remaining income and savings go to essential bills, with no flexible spending this month. If bills still fall short, the financial aid office can help.",
+          "cited_figures": [
+            {
+              "field": "essential_total",
+              "value": "800.00"
+            },
+            {
+              "field": "estimated_shortfall",
+              "value": "150.00"
+            },
+            {
+              "field": "expected_income",
+              "value": "400.00"
+            },
+            {
+              "field": "available_cash",
+              "value": "250.00"
+            }
+          ]
+        },
+        "clarification": null
+      },
+      "planning_context": {
+        "month": "2026-12-01",
+        "as_of_date": "2026-12-13",
+        "spent_this_month": [
+          {
+            "category": "FOOD_AND_DRINK",
+            "amount": "100.00"
+          }
+        ],
+        "currency": "USD",
+        "available_cash": "250.00",
+        "credit_balance_owed": "0.00",
+        "history": [
+          {
+            "month": "2026-09-01",
+            "income": "1600.00",
+            "spending": "1000.00",
+            "categories": [
+              {
+                "category": "RENT_AND_UTILITIES",
+                "amount": "800.00"
+              },
+              {
+                "category": "FOOD_AND_DRINK",
+                "amount": "200.00"
+              }
+            ]
+          },
+          {
+            "month": "2026-10-01",
+            "income": "1600.00",
+            "spending": "1000.00",
+            "categories": [
+              {
+                "category": "RENT_AND_UTILITIES",
+                "amount": "800.00"
+              },
+              {
+                "category": "FOOD_AND_DRINK",
+                "amount": "200.00"
+              }
+            ]
+          },
+          {
+            "month": "2026-11-01",
+            "income": "1600.00",
+            "spending": "1000.00",
+            "categories": [
+              {
+                "category": "RENT_AND_UTILITIES",
+                "amount": "800.00"
+              },
+              {
+                "category": "FOOD_AND_DRINK",
+                "amount": "200.00"
+              }
+            ]
+          }
+        ],
+        "expected_income": "400.00",
+        "essential_minimums": [
+          {
+            "category": "REMAINING_ESSENTIAL_BILLS",
+            "amount": "800.00"
+          }
+        ],
+        "essential_total": "800.00",
+        "shortfall": null,
+        "estimated_shortfall": "150.00",
+        "runway_months": "0.3",
+        "allowed_categories": [
+          "FOOD_AND_DRINK",
+          "LOAN_PAYMENTS",
+          "REMAINING_ESSENTIAL_BILLS",
+          "RENT_AND_UTILITIES",
+          "SAVINGS"
+        ],
+        "goals": [],
+        "user_note": "Please make a cautious plan for the remainder of this month."
+      },
+      "validation_problems": [],
+      "planner_attempts_saved": 1,
+      "checks": {
+        "plan_generated": true,
+        "validator_passed": true,
+        "estimated_gap_is_150": true,
+        "confirmed_gap_stays_unknown": true,
+        "summary_discloses_estimates": true,
+        "funding_and_allocations_equal_650": true
+      },
+      "passed": true
+    }
+  ],
+  "passed": true
+}

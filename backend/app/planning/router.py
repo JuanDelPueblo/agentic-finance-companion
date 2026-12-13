@@ -56,18 +56,7 @@ async def create_plan(
 ) -> PlanResponse:
     """Make a plan for the current month. If no valid plan can be made, return the last one,
     marked as not updated, with the reason."""
-    # A plan built on partial history would see months with no income or spending.
-    loading = await session.scalar(
-        select(PlaidItem.item_id)
-        .where(PlaidItem.user_id == user_id)
-        .where(PlaidItem.history_status.is_distinct_from(HISTORY_COMPLETE))
-        .limit(1)
-    )
-    if loading is not None:
-        raise HTTPException(
-            status.HTTP_409_CONFLICT,
-            "Your bank history is still loading. Try again in a minute.",
-        )
+    await _require_bank_data_ready(session, user_id)
     note = body.note if body else None
     today = datetime.now(UTC).date()
     unanswered = ConfirmedAnswers(
@@ -157,6 +146,7 @@ async def answer_clarifications(
         )
     if not any(value is not None for value in body.answers.model_dump().values()):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Provide at least one answer.")
+    await _require_bank_data_ready(session, user_id)
     # Serialize answer submissions for this user so partial answers cannot overwrite each other.
     await session.scalar(select(User).where(User.user_id == user_id).with_for_update())
     unanswered = ConfirmedAnswers(
@@ -171,6 +161,38 @@ async def answer_clarifications(
     confirmed = await save_confirmed_answers(session, user_id, context, body.answers)
     await session.commit()
     return confirmed
+
+
+async def _require_bank_data_ready(session: AsyncSession, user_id: UUID) -> None:
+    """
+    Check bank connections before using their stored balances or transaction history.
+    A broken connection needs user action. Incomplete history needs time to finish loading.
+    """
+    broken_connection = await session.scalar(
+        select(PlaidItem)
+        .where(PlaidItem.user_id == user_id)
+        .where(PlaidItem.connection_status.is_distinct_from("healthy"))
+        .limit(1)
+    )
+    if broken_connection is not None:
+        if broken_connection.connection_status == "disconnected":
+            message = "A bank connection was disconnected. Link your bank again before planning."
+        else:
+            message = "Reconnect your bank account before planning. Its connection needs attention."
+        raise HTTPException(status.HTTP_409_CONFLICT, message)
+
+    # A plan built on partial history could mistake missing transactions for zero activity.
+    loading = await session.scalar(
+        select(PlaidItem.item_id)
+        .where(PlaidItem.user_id == user_id)
+        .where(PlaidItem.history_status.is_distinct_from(HISTORY_COMPLETE))
+        .limit(1)
+    )
+    if loading is not None:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "Your bank history is still loading. Try again in a minute.",
+        )
 
 
 def _model_name() -> str:

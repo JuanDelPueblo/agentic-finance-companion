@@ -33,7 +33,7 @@ from app.planning.schemas import (
 )
 
 # Bump when build_context changes what a given database state produces.
-CONTEXT_VERSION = "2"
+CONTEXT_VERSION = "3"
 REMAINING_BILLS_CATEGORY = "REMAINING_ESSENTIAL_BILLS"
 CURRENCY = "USD"
 HISTORY_MONTHS = 3
@@ -301,9 +301,10 @@ def apply_clarification(
 ) -> PlanningContext:
     """
     Calculate remaining-month funding and bills using confirmed totals when available.
-    Confirmed cash replaces linked cash; it is never added to it. Posted income is not
+    Confirmed cash replaces linked cash and is never added to it. Posted income is not
     future income. A confirmed unpaid-bill total replaces historical category estimates.
-    Recalculate shortfall and runway with Decimal, independently of the language model.
+    Keep the confirmed gap unknown until all three input totals are confirmed.
+    Recalculate the provisional gap and runway with Decimal in the backend.
     """
     result = context.model_copy(deep=True)
     answers = clarification.confirmed
@@ -349,12 +350,20 @@ def apply_clarification(
 
     essential_total = sum((Decimal(row.amount) for row in result.essential_minimums), Decimal(0))
     result.essential_total = money(essential_total)
-    result.shortfall = money(
-        max(
-            essential_total - Decimal(result.expected_income) - Decimal(result.available_cash),
-            Decimal(0),
-        )
+    # The provisional gap can use the existing historical fallback amounts.
+    remaining_funding = Decimal(result.expected_income) + Decimal(result.available_cash)
+    estimated_gap = max(essential_total - remaining_funding, Decimal(0))
+    result.estimated_shortfall = money(estimated_gap)
+
+    # Missing confirmation must not become a confirmed zero or a confirmed shortage.
+    all_inputs_confirmed = (
+        answers.remaining_income is not None
+        and answers.remaining_essential_bills is not None
+        and answers.available_cash is not None
     )
+    result.shortfall = None
+    if all_inputs_confirmed:
+        result.shortfall = money(estimated_gap)
     # Runway is measured in full months, so use historical monthly essentials,
     # not the shrinking unpaid portion of this month.
     monthly_essentials = Decimal(context.essential_total)

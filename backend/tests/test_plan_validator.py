@@ -204,3 +204,50 @@ def test_a_shortfall_plan_may_not_fund_flexible_spending() -> None:
     ]  # fmt: skip
     problems = check(plan, SHORT)
     assert any("allocate only to the categories" in problem for problem in problems), problems
+
+
+def test_estimated_shortfall_requires_estimate_wording_and_the_estimated_citation() -> None:
+    context = SHORT.model_copy(update={"shortfall": None, "estimated_shortfall": "200.00"})
+    proposal = shortfall_plan()
+    proposal["summary"] = "Estimated gap: $200.00. The financial aid office can help."
+    proposal["cited_figures"] = [{"field": "estimated_shortfall", "value": "200.00"}]
+
+    assert check(proposal, context) == []
+
+    proposal["summary"] = "Your confirmed gap is $200.00."
+    problems = check(proposal, context)
+    assert any("uses estimates" in problem for problem in problems)
+
+    proposal["summary"] = "Estimated gap: $200.00."
+    proposal["cited_figures"] = [{"field": "shortfall", "value": "200.00"}]
+    problems = check(proposal, context)
+    assert any('cite it as "estimated_shortfall"' in problem for problem in problems)
+
+
+def test_missing_shortfall_and_missing_estimate_are_rejected_without_a_crash() -> None:
+    context = SHORT.model_copy(update={"shortfall": None, "estimated_shortfall": None})
+
+    problems = check(shortfall_plan(), context)
+
+    assert any("no estimate is available" in problem for problem in problems)
+
+
+def test_estimated_shortfall_still_protects_essential_allocations() -> None:
+    context = SHORT.model_copy(update={"shortfall": None, "estimated_shortfall": "200.00"})
+    proposal = shortfall_plan()
+    proposal["summary"] = "Estimated gap: $200.00."
+    proposal["cited_figures"] = [{"field": "estimated_shortfall", "value": "200.00"}]
+    proposal["allocations"][0]["amount"] = "300.00"
+    proposal["allocations"].append(
+        {
+            "category": "FOOD_AND_DRINK",
+            "kind": "flexible",
+            "amount": "100.00",
+            "reason": "Food.",
+            "goal": None,
+        }
+    )
+
+    problems = check(proposal, context)
+
+    assert any("allocate only to the categories" in problem for problem in problems)

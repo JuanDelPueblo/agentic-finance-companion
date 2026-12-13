@@ -1,0 +1,659 @@
+{
+  "metadata": {
+    "created_at": "2026-12-13T15:18:32.827775+00:00",
+    "fixture_sha256": "4e6b696a153f94e4fbcd479a55ebc93a8e5e63f333cc438b6dca7d9a5e5aad23",
+    "prompt_version": "1",
+    "prompt_sha256": "6aca60a4350254a6a1114187cd88d6d0e1108bf6639f2d3296db978fc55ad07d",
+    "context_version": "3",
+    "targets": {
+      "precision": 0.75,
+      "recall": 0.9,
+      "minimum_profiles": 30
+    },
+    "provider": "anthropic",
+    "model": "claude-haiku-5-5"
+  },
+  "results": {
+    "baseline": {
+      "metrics": {
+        "profiles": 30,
+        "true_positive": 15,
+        "false_positive": 0,
+        "false_negative": 14,
+        "precision": 1.0,
+        "recall": 0.5172413793103449,
+        "errors": 0,
+        "completed_profiles": 30,
+        "metrics_valid": true,
+        "exact_matches": 17,
+        "precision_passed": true,
+        "recall_passed": false,
+        "passed": false
+      },
+      "profiles": [
+        {
+          "id": "complete_regular",
+          "expected": [],
+          "predicted": [],
+          "error": null,
+          "seconds": 0.0
+        },
+        {
+          "id": "complete_no_income",
+          "expected": [],
+          "predicted": [],
+          "error": null,
+          "seconds": 0.0
+        },
+        {
+          "id": "complete_no_bills",
+          "expected": [],
+          "predicted": [],
+          "error": null,
+          "seconds": 0.0
+        },
+        {
+          "id": "complete_manual_cash",
+          "expected": [],
+          "predicted": [],
+          "error": null,
+          "seconds": 0.0
+        },
+        {
+          "id": "complete_known_zero_cash",
+          "expected": [],
+          "predicted": [],
+          "error": null,
+          "seconds": 0.0
+        },
+        {
+          "id": "complete_steady_payroll",
+          "expected": [],
+          "predicted": [],
+          "error": null,
+          "seconds": 0.0
+        },
+        {
+          "id": "complete_aid_received",
+          "expected": [],
+          "predicted": [],
+          "error": null,
+          "seconds": 0.0
+        },
+        {
+          "id": "complete_flexible_spike",
+          "expected": [],
+          "predicted": [],
+          "error": null,
+          "seconds": 0.0
+        },
+        {
+          "id": "income_semester_aid",
+          "expected": [
+            "remaining_income"
+          ],
+          "predicted": [
+            "remaining_income"
+          ],
+          "error": null,
+          "seconds": 0.0
+        },
+        {
+          "id": "income_variable_hours",
+          "expected": [
+            "remaining_income"
+          ],
+          "predicted": [],
+          "error": null,
+          "seconds": 0.0
+        },
+        {
+          "id": "income_new_job",
+          "expected": [
+            "remaining_income"
+          ],
+          "predicted": [
+            "remaining_income"
+          ],
+          "error": null,
+          "seconds": 0.0
+        },
+        {
+          "id": "income_gig_other_account",
+          "expected": [
+            "remaining_income"
+          ],
+          "predicted": [
+            "remaining_income"
+          ],
+          "error": null,
+          "seconds": 0.0
+        },
+        {
+          "id": "income_payroll_ended",
+          "expected": [
+            "remaining_income"
+          ],
+          "predicted": [],
+          "error": null,
+          "seconds": 0.0
+        },
+        {
+          "id": "income_reimbursement",
+          "expected": [
+            "remaining_income"
+          ],
+          "predicted": [],
+          "error": null,
+          "seconds": 0.0
+        },
+        {
+          "id": "bills_off_account_rent",
+          "expected": [
+            "remaining_essential_bills"
+          ],
+          "predicted": [],
+          "error": null,
+          "seconds": 0.0
+        },
+        {
+          "id": "bills_new_lease",
+          "expected": [
+            "remaining_essential_bills"
+          ],
+          "predicted": [
+            "remaining_essential_bills"
+          ],
+          "error": null,
+          "seconds": 0.0
+        },
+        {
+          "id": "bills_loan_pause_ended",
+          "expected": [
+            "remaining_essential_bills"
+          ],
+          "predicted": [],
+          "error": null,
+          "seconds": 0.0
+        },
+        {
+          "id": "bills_historical_missing_post",
+          "expected": [
+            "remaining_essential_bills"
+          ],
+          "predicted": [
+            "remaining_essential_bills"
+          ],
+          "error": null,
+          "seconds": 0.0
+        },
+        {
+          "id": "bills_roommate_change",
+          "expected": [
+            "remaining_essential_bills"
+          ],
+          "predicted": [
+            "remaining_essential_bills"
+          ],
+          "error": null,
+          "seconds": 0.0
+        },
+        {
+          "id": "bills_card_minimum",
+          "expected": [
+            "remaining_essential_bills"
+          ],
+          "predicted": [],
+          "error": null,
+          "seconds": 0.0
+        },
+        {
+          "id": "cash_missing_all",
+          "expected": [
+            "available_cash"
+          ],
+          "predicted": [
+            "available_cash"
+          ],
+          "error": null,
+          "seconds": 0.0
+        },
+        {
+          "id": "cash_partial",
+          "expected": [
+            "available_cash"
+          ],
+          "predicted": [
+            "available_cash"
+          ],
+          "error": null,
+          "seconds": 0.0
+        },
+        {
+          "id": "cash_reserved",
+          "expected": [
+            "available_cash"
+          ],
+          "predicted": [],
+          "error": null,
+          "seconds": 0.0
+        },
+        {
+          "id": "cash_unlinked",
+          "expected": [
+            "available_cash"
+          ],
+          "predicted": [],
+          "error": null,
+          "seconds": 0.0
+        },
+        {
+          "id": "multi_aid_rent",
+          "expected": [
+            "remaining_essential_bills",
+            "remaining_income"
+          ],
+          "predicted": [
+            "remaining_income"
+          ],
+          "error": null,
+          "seconds": 0.0
+        },
+        {
+          "id": "multi_cash_bills",
+          "expected": [
+            "available_cash",
+            "remaining_essential_bills"
+          ],
+          "predicted": [
+            "available_cash"
+          ],
+          "error": null,
+          "seconds": 0.0
+        },
+        {
+          "id": "multi_income_cash",
+          "expected": [
+            "available_cash",
+            "remaining_income"
+          ],
+          "predicted": [
+            "available_cash"
+          ],
+          "error": null,
+          "seconds": 0.0
+        },
+        {
+          "id": "multi_all_three",
+          "expected": [
+            "available_cash",
+            "remaining_essential_bills",
+            "remaining_income"
+          ],
+          "predicted": [
+            "available_cash",
+            "remaining_income"
+          ],
+          "error": null,
+          "seconds": 0.0
+        },
+        {
+          "id": "multi_known_zero_income",
+          "expected": [
+            "available_cash",
+            "remaining_essential_bills"
+          ],
+          "predicted": [
+            "available_cash",
+            "remaining_essential_bills"
+          ],
+          "error": null,
+          "seconds": 0.0
+        },
+        {
+          "id": "multi_known_zero_bills",
+          "expected": [
+            "available_cash",
+            "remaining_income"
+          ],
+          "predicted": [],
+          "error": null,
+          "seconds": 0.0
+        }
+      ]
+    },
+    "llm": {
+      "metrics": {
+        "profiles": 30,
+        "true_positive": 29,
+        "false_positive": 2,
+        "false_negative": 0,
+        "precision": 0.9354838709677419,
+        "recall": 1.0,
+        "errors": 0,
+        "completed_profiles": 30,
+        "metrics_valid": true,
+        "exact_matches": 28,
+        "precision_passed": true,
+        "recall_passed": true,
+        "passed": true
+      },
+      "profiles": [
+        {
+          "id": "complete_regular",
+          "expected": [],
+          "predicted": [],
+          "error": null,
+          "seconds": 2.097
+        },
+        {
+          "id": "complete_no_income",
+          "expected": [],
+          "predicted": [],
+          "error": null,
+          "seconds": 1.928
+        },
+        {
+          "id": "complete_no_bills",
+          "expected": [],
+          "predicted": [],
+          "error": null,
+          "seconds": 1.948
+        },
+        {
+          "id": "complete_manual_cash",
+          "expected": [],
+          "predicted": [],
+          "error": null,
+          "seconds": 1.506
+        },
+        {
+          "id": "complete_known_zero_cash",
+          "expected": [],
+          "predicted": [],
+          "error": null,
+          "seconds": 2.078
+        },
+        {
+          "id": "complete_steady_payroll",
+          "expected": [],
+          "predicted": [],
+          "error": null,
+          "seconds": 2.284
+        },
+        {
+          "id": "complete_aid_received",
+          "expected": [],
+          "predicted": [],
+          "error": null,
+          "seconds": 4.43
+        },
+        {
+          "id": "complete_flexible_spike",
+          "expected": [],
+          "predicted": [],
+          "error": null,
+          "seconds": 2.287
+        },
+        {
+          "id": "income_semester_aid",
+          "expected": [
+            "remaining_income"
+          ],
+          "predicted": [
+            "remaining_income"
+          ],
+          "error": null,
+          "seconds": 2.536
+        },
+        {
+          "id": "income_variable_hours",
+          "expected": [
+            "remaining_income"
+          ],
+          "predicted": [
+            "remaining_income"
+          ],
+          "error": null,
+          "seconds": 2.218
+        },
+        {
+          "id": "income_new_job",
+          "expected": [
+            "remaining_income"
+          ],
+          "predicted": [
+            "remaining_income"
+          ],
+          "error": null,
+          "seconds": 2.061
+        },
+        {
+          "id": "income_gig_other_account",
+          "expected": [
+            "remaining_income"
+          ],
+          "predicted": [
+            "available_cash",
+            "remaining_income"
+          ],
+          "error": null,
+          "seconds": 3.081
+        },
+        {
+          "id": "income_payroll_ended",
+          "expected": [
+            "remaining_income"
+          ],
+          "predicted": [
+            "remaining_income"
+          ],
+          "error": null,
+          "seconds": 2.296
+        },
+        {
+          "id": "income_reimbursement",
+          "expected": [
+            "remaining_income"
+          ],
+          "predicted": [
+            "remaining_income"
+          ],
+          "error": null,
+          "seconds": 2.344
+        },
+        {
+          "id": "bills_off_account_rent",
+          "expected": [
+            "remaining_essential_bills"
+          ],
+          "predicted": [
+            "available_cash",
+            "remaining_essential_bills"
+          ],
+          "error": null,
+          "seconds": 2.468
+        },
+        {
+          "id": "bills_new_lease",
+          "expected": [
+            "remaining_essential_bills"
+          ],
+          "predicted": [
+            "remaining_essential_bills"
+          ],
+          "error": null,
+          "seconds": 1.936
+        },
+        {
+          "id": "bills_loan_pause_ended",
+          "expected": [
+            "remaining_essential_bills"
+          ],
+          "predicted": [
+            "remaining_essential_bills"
+          ],
+          "error": null,
+          "seconds": 2.466
+        },
+        {
+          "id": "bills_historical_missing_post",
+          "expected": [
+            "remaining_essential_bills"
+          ],
+          "predicted": [
+            "remaining_essential_bills"
+          ],
+          "error": null,
+          "seconds": 3.385
+        },
+        {
+          "id": "bills_roommate_change",
+          "expected": [
+            "remaining_essential_bills"
+          ],
+          "predicted": [
+            "remaining_essential_bills"
+          ],
+          "error": null,
+          "seconds": 2.563
+        },
+        {
+          "id": "bills_card_minimum",
+          "expected": [
+            "remaining_essential_bills"
+          ],
+          "predicted": [
+            "remaining_essential_bills"
+          ],
+          "error": null,
+          "seconds": 2.244
+        },
+        {
+          "id": "cash_missing_all",
+          "expected": [
+            "available_cash"
+          ],
+          "predicted": [
+            "available_cash"
+          ],
+          "error": null,
+          "seconds": 1.638
+        },
+        {
+          "id": "cash_partial",
+          "expected": [
+            "available_cash"
+          ],
+          "predicted": [
+            "available_cash"
+          ],
+          "error": null,
+          "seconds": 2.05
+        },
+        {
+          "id": "cash_reserved",
+          "expected": [
+            "available_cash"
+          ],
+          "predicted": [
+            "available_cash"
+          ],
+          "error": null,
+          "seconds": 1.641
+        },
+        {
+          "id": "cash_unlinked",
+          "expected": [
+            "available_cash"
+          ],
+          "predicted": [
+            "available_cash"
+          ],
+          "error": null,
+          "seconds": 1.851
+        },
+        {
+          "id": "multi_aid_rent",
+          "expected": [
+            "remaining_essential_bills",
+            "remaining_income"
+          ],
+          "predicted": [
+            "remaining_essential_bills",
+            "remaining_income"
+          ],
+          "error": null,
+          "seconds": 2.753
+        },
+        {
+          "id": "multi_cash_bills",
+          "expected": [
+            "available_cash",
+            "remaining_essential_bills"
+          ],
+          "predicted": [
+            "available_cash",
+            "remaining_essential_bills"
+          ],
+          "error": null,
+          "seconds": 2.004
+        },
+        {
+          "id": "multi_income_cash",
+          "expected": [
+            "available_cash",
+            "remaining_income"
+          ],
+          "predicted": [
+            "available_cash",
+            "remaining_income"
+          ],
+          "error": null,
+          "seconds": 1.932
+        },
+        {
+          "id": "multi_all_three",
+          "expected": [
+            "available_cash",
+            "remaining_essential_bills",
+            "remaining_income"
+          ],
+          "predicted": [
+            "available_cash",
+            "remaining_essential_bills",
+            "remaining_income"
+          ],
+          "error": null,
+          "seconds": 1.977
+        },
+        {
+          "id": "multi_known_zero_income",
+          "expected": [
+            "available_cash",
+            "remaining_essential_bills"
+          ],
+          "predicted": [
+            "available_cash",
+            "remaining_essential_bills"
+          ],
+          "error": null,
+          "seconds": 2.693
+        },
+        {
+          "id": "multi_known_zero_bills",
+          "expected": [
+            "available_cash",
+            "remaining_income"
+          ],
+          "predicted": [
+            "available_cash",
+            "remaining_income"
+          ],
+          "error": null,
+          "seconds": 2.438
+        }
+      ]
+    }
+  }
+}

@@ -59,10 +59,11 @@ class PlanningContext(BaseModel):
     # Unpaid essential minimums after posted payments or a user-confirmed total.
     essential_minimums: list[CategoryAmount]
     essential_total: str
-    # How much essential_total exceeds expected_income + available_cash; "0.00" if it doesn't.
-    # When positive, no plan can cover the essentials, so the plan spends everything on
-    # them and must tell the user the shortfall.
-    shortfall: str
+    # A confirmed gap is known only after the user confirms all three input totals.
+    # None means that the confirmed gap is still unknown. Zero is a known result.
+    shortfall: str | None
+    # Keep the provisional calculation separate when historical estimates are needed.
+    estimated_shortfall: str | None = None
     # Cash / historical monthly essential spending, one decimal; None without that history.
     runway_months: str | None
     # Categories an allocation may use: those in the history, the essentials, and SAVINGS.

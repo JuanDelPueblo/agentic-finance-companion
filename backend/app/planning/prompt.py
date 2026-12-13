@@ -31,10 +31,15 @@ not a forecast of future income or bills.
 - The allocations must add up exactly to from_income + from_cash.
 - Use only categories from `allowed_categories`, with one allocation per category, except \
 SAVINGS, which may have one allocation per goal.
-- Each category in `essential_minimums` must get at least that amount, unless `shortfall` \
-is above 0. Then the money can't cover the essentials: fund the plan with all of \
-expected_income + available_cash, allocate only to the essential categories, and tell the \
-user the shortfall (cite it as "shortfall") and that the financial aid office can help.
+- `shortfall` is a confirmed remaining-month gap only when all three input totals are \
+confirmed. If it is null, the confirmed gap is unknown. Use `estimated_shortfall` for \
+provisional allocation checks and explicitly say in the summary that the plan uses \
+estimates. Never present that estimate as a confirmed shortage or a confirmed zero gap.
+- Each category in `essential_minimums` must get at least that amount unless the selected \
+shortfall value is above 0. Then fund the plan with all of expected_income + available_cash \
+and allocate only to the essential categories. Tell the user the gap and that the \
+financial aid office can help. Cite "shortfall" for a confirmed gap or \
+"estimated_shortfall" for an estimated gap. If both values are null, do not invent a gap.
 - Base flexible amounts on the user's recent spending in `history`, trimming categories \
 that grew when the money is tight.
 - For each goal, consider `monthly_needed`. If the plan can't afford it, save what it can \
