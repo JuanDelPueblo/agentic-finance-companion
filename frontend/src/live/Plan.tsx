@@ -15,7 +15,8 @@ export function Plan({ api }: { api: Api }) {
   const [generated, setGenerated] = useState<Schemas['PlanResponse']>()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [historyLoading, setHistoryLoading] = useState(false)
+  // Why the server can't make a plan yet (409), e.g. no bank or history still loading.
+  const [blocked, setBlocked] = useState('')
   const plan = generated?.plan ?? result.data
 
   async function generate(event: FormEvent<HTMLFormElement>) {
@@ -24,12 +25,12 @@ export function Plan({ api }: { api: Api }) {
     const note = String(new FormData(event.currentTarget).get('note')).trim()
     setBusy(true)
     setError('')
-    setHistoryLoading(false)
+    setBlocked('')
     try {
       setGenerated(requireData(await api.POST('/api/plans', { body: { note: note || null } }), 'Could not generate a plan.'))
     } catch (problem) {
       if (problem instanceof ApiError && problem.status === 409) {
-        setHistoryLoading(true)
+        setBlocked(problem.message)
       } else {
         setError(errorMessage(problem, 'Could not generate a plan. Please try again.'))
       }
@@ -79,9 +80,9 @@ export function Plan({ api }: { api: Api }) {
           <label>What should the plan consider? (optional)<textarea name="note" maxLength={500} rows={3} readOnly={busy} /></label>
         </div>
         {error && <p className="form-error" role="alert">{error}</p>}
-        {historyLoading && <p className="empty-state" role="status">Plaid is still syncing your bank history. Give it a minute, then try again.</p>}
+        {blocked && <p className="empty-state" role="status">{blocked}</p>}
         {busy && <p className="fine-print" role="status">Building and checking your plan…</p>}
-        <div className="editor-actions"><button className="button button-primary" disabled={busy || result.loading}>{historyLoading ? 'Try generating again' : 'Generate plan'}</button></div>
+        <div className="editor-actions"><button className="button button-primary" disabled={busy || result.loading}>{blocked ? 'Try generating again' : 'Generate plan'}</button></div>
       </form>
     </>
   )

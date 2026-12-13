@@ -168,6 +168,13 @@ async def _require_bank_data_ready(session: AsyncSession, user_id: UUID) -> None
     Check bank connections before using their stored balances or transaction history.
     A broken connection needs user action. Incomplete history needs time to finish loading.
     """
+    # Without a bank there is no data, and a plan would be built on zeros.
+    has_bank = await session.scalar(
+        select(PlaidItem.item_id).where(PlaidItem.user_id == user_id).limit(1)
+    )
+    if has_bank is None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Connect a bank account to make a plan.")
+
     broken_connection = await session.scalar(
         select(PlaidItem)
         .where(PlaidItem.user_id == user_id)

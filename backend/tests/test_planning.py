@@ -188,6 +188,19 @@ async def test_no_plan_is_made_while_the_bank_history_is_loading(
     assert await session.scalar(select(func.count()).where(Plan.user_id == user.user_id)) == 0
 
 
+async def test_no_plan_is_made_without_a_bank(
+    client: AsyncClient, session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    user = await add_user(session)
+    llm_replies(monkeypatch, fail=False)
+
+    response = await client.post("/api/plans", headers=signed_in(user))
+
+    assert response.status_code == 409
+    assert response.json()["detail"] == "Connect a bank account to make a plan."
+    assert await session.scalar(select(func.count()).where(Plan.user_id == user.user_id)) == 0
+
+
 async def test_the_context_does_not_depend_on_insert_order(session: AsyncSession) -> None:
     first, second = await add_user(session), await add_user(session)
     await seed(session, first)
