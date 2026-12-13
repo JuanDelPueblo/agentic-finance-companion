@@ -1,6 +1,7 @@
 import { useCallback, useState, type FormEvent } from 'react'
 
 import { ApiError, errorMessage, requireData, type Api, type Schemas } from '../api/client'
+import { toCents } from '../demo'
 import { categoryName, formatMoney, monthLabel } from './format'
 import { RequestStatus } from './ui'
 import { useResource } from './useResource'
@@ -17,17 +18,18 @@ export function Plan({ api }: { api: Api }) {
   const [error, setError] = useState('')
   // Why the server can't make a plan yet (409), e.g. no bank or history still loading.
   const [blocked, setBlocked] = useState('')
+  // The note sent with the last request. The answers must be sent with the same note.
+  const [askedNote, setAskedNote] = useState<string | null>(null)
+  const [answerError, setAnswerError] = useState('')
   const plan = generated?.plan ?? result.data
+  const questions = generated?.clarification
 
-  async function generate(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (busy) return
-    const note = String(new FormData(event.currentTarget).get('note')).trim()
+  async function requestPlan(note: string | null) {
     setBusy(true)
     setError('')
     setBlocked('')
     try {
-      setGenerated(requireData(await api.POST('/api/plans', { body: { note: note || null } }), 'Could not generate a plan.'))
+      setGenerated(requireData(await api.POST('/api/plans', { body: { note } }), 'Could not generate a plan.'))
     } catch (problem) {
       if (problem instanceof ApiError && problem.status === 409) {
         setBlocked(problem.message)
@@ -39,11 +41,63 @@ export function Plan({ api }: { api: Api }) {
     }
   }
 
+  async function generate(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (busy) return
+    const note = String(new FormData(event.currentTarget).get('note')).trim() || null
+    setAskedNote(note)
+    setAnswerError('')
+    await requestPlan(note)
+  }
+
+  async function answer(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (busy || !questions) return
+    const form = new FormData(event.currentTarget)
+    const answers: Schemas['ConfirmedAnswers'] = {
+      remaining_income: null, remaining_essential_bills: null, available_cash: null,
+    }
+    for (const { field } of questions.questions) {
+      const cents = toCents(String(form.get(field) ?? '').replace(/[$,\s]/g, ''))
+      if (cents === null) {
+        setAnswerError('Enter each amount in dollars, such as 600 or 600.00. Enter 0 if none.')
+        return
+      }
+      answers[field] = (cents / 100).toFixed(2)
+    }
+    setAnswerError('')
+    setBusy(true)
+    try {
+      requireData(await api.POST('/api/plans/clarifications', {
+        body: { as_of_date: questions.as_of_date, context_hash: questions.context_hash, note: askedNote, answers },
+      }), 'Could not save your answers.')
+    } catch (problem) {
+      // 409 means the questions expired or the bank data changed: ask for new ones.
+      setAnswerError(errorMessage(problem, 'Could not save your answers. Please try again.'))
+      setBusy(false)
+      return
+    }
+    await requestPlan(askedNote)
+  }
+
   return (
     <>
       {!generated && <RequestStatus {...result} label="Loading your latest plan…" />}
       {result.data === null && !plan && <p className="empty-state live-section">You don’t have a plan yet.</p>}
-      {generated?.updated === false && <p className="empty-state live-section" role="status">{generated.problem} Showing your last plan.</p>}
+      {generated?.updated === false && !questions && <p className="empty-state live-section" role="status">{generated.problem}{plan && ' Showing your last plan.'}</p>}
+      {questions && <form className="editor live-section" onSubmit={answer} key={questions.context_hash}>
+        <h2>Before we make your plan</h2>
+        <p className="fine-print">Your bank data doesn’t show everything the plan needs. Answer in US dollars, and enter 0 if none.</p>
+        <div className="form-grid live-fields">
+          {questions.questions.map((question) => (
+            <label key={question.field}>{question.question}
+              <input name={question.field} inputMode="decimal" autoComplete="off" required readOnly={busy} />
+            </label>
+          ))}
+        </div>
+        {answerError && <p className="form-error" role="alert">{answerError}</p>}
+        <div className="editor-actions"><button className="button button-primary" disabled={busy}>Submit answers</button></div>
+      </form>}
       {plan && <section className="live-section">
         <h2>{monthLabel(plan.month)}</h2>
         <p className="fine-print">Generated {new Date(plan.created_at).toLocaleDateString()} · USD</p>

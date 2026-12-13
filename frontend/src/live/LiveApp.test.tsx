@@ -152,3 +152,63 @@ it('manages goals, keeps the previous plan when generation fails, and exchanges 
   await user.click(screen.getByRole('button', { name: 'Open financial plan' }))
   expect(await screen.findByText(plan.summary)).toBeVisible()
 })
+
+it('asks the planner’s questions, sends the answers, and then shows the plan', async () => {
+  sessionStorage.setItem(clerkTestTokenKey, 'test-token')
+  const user = userEvent.setup()
+  const plan = {
+    plan_id: 'plan-1', month: '2026-12-01', created_at: '2026-12-13T00:00:00Z',
+    summary: 'You can spend $900.00 this month.', reply: '', cited_figures: [],
+    funding: { from_income: '0.00', from_cash: '900.00' },
+    allocations: [{ category: 'RENT_AND_UTILITIES', amount: '900.00', kind: 'essential', goal: null, reason: 'Rent' }],
+  }
+  const clarification = {
+    as_of_date: '2026-12-13',
+    context_hash: 'a'.repeat(64),
+    questions: [
+      { field: 'remaining_essential_bills', question: 'How much in essential bills is still unpaid this month?' },
+      { field: 'available_cash', question: 'How much cash can you use now?' },
+    ],
+  }
+  let planRequests = 0
+  const answers = vi.fn()
+  vi.stubGlobal('fetch', vi.fn(async (request: Request) => {
+    switch (new URL(request.url).pathname) {
+      case '/api/auth/me':
+        return Response.json({ display_name: null, email: null, user_id: 'user-1' })
+      case '/api/plans/latest':
+        return Response.json({ detail: 'No plan yet' }, { status: 404 })
+      case '/api/plans':
+        expect(await request.json()).toEqual({ note: 'Rent is due soon' })
+        if (planRequests++ === 0) {
+          return Response.json({ updated: false, problem: 'Please answer these questions before making a new plan.', plan: null, clarification })
+        }
+        return Response.json({ updated: true, problem: null, plan })
+      case '/api/plans/clarifications':
+        answers(await request.json())
+        return Response.json({ remaining_income: null, remaining_essential_bills: '600.00', available_cash: '1200.50' })
+      default:
+        return Response.json({ by_currency: [] })
+    }
+  }))
+
+  render(<ClerkProvider><ClerkApp /></ClerkProvider>)
+  await user.click(await screen.findByRole('button', { name: /^Plan$/ }))
+  await user.type(await screen.findByLabelText(/What should the plan consider/), 'Rent is due soon')
+  await user.click(screen.getByRole('button', { name: 'Generate plan' }))
+
+  expect(await screen.findByRole('heading', { name: 'Before we make your plan' })).toBeVisible()
+  expect(screen.queryByText(/Showing your last plan/)).toBeNull()
+  await user.type(screen.getByLabelText(clarification.questions[0].question), '600')
+  await user.type(screen.getByLabelText(clarification.questions[1].question), '$1,200.5')
+  await user.click(screen.getByRole('button', { name: 'Submit answers' }))
+
+  expect(await screen.findByText(plan.summary)).toBeVisible()
+  expect(answers).toHaveBeenCalledWith({
+    as_of_date: clarification.as_of_date,
+    context_hash: clarification.context_hash,
+    note: 'Rent is due soon',
+    answers: { remaining_income: null, remaining_essential_bills: '600.00', available_cash: '1200.50' },
+  })
+  expect(screen.queryByRole('heading', { name: 'Before we make your plan' })).toBeNull()
+})
