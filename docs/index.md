@@ -1,25 +1,25 @@
 # Agentic Finance Companion
 
 The capstone aims to help students and early-career adults with irregular income
-build a financial plan. The planned flow connects accounts through Plaid, computes
-financial state, and validates a plan drafted by an LLM.
+build a financial plan. It connects accounts through Plaid, computes the financial state,
+asks for what the bank data can't show, and validates a plan drafted by an LLM.
 
 ## Current state
 
-Preliminary frontend prototype implemented. The prototype uses synthetic financial data to exercise onboarding, income and recurring expense entry, financial plan creation and comparison, and dashboard navigation.
-
-The backend works end to end on Plaid Sandbox data: a user registers, signs in, links a
-Sandbox bank, and reads their financial state from the API.
+The app works end to end on Plaid Sandbox data: a user signs in, links a Sandbox bank,
+answers any questions, and gets a validated plan. The app asks for a new plan when a bank
+sync or goal change matters to it. A demo with synthetic data needs no account.
 
 | Part | State |
 |---|---|
-| Accounts and sign-in | Done: email registration and login with a JWT access token |
+| Accounts and sign-in | Done: Clerk sign-in, with session tokens verified by the backend |
 | Plaid linking, transaction sync, and webhooks | Done on Plaid Sandbox |
 | Financial-state calculations | Done: six endpoints under `/api/financial-state` |
 | LLM adapter | Done: Anthropic and OpenAI, with validated structured replies |
-| Plan generation and validation | Not started |
-| Missing-context detection and replanning | Not started |
-| Web interface | Prototype with synthetic data, not yet connected to the API |
+| Plan generation and validation | Done: `POST /api/plans`, checked by a deterministic validator |
+| Missing-context questions | Done: the planner asks for missing totals before it plans |
+| Replanning after events | Done: a bank sync or goal change that matters flags the plan for an update |
+| Web interface | Done: connected to the API at <https://agf.uncoil.ing>, with a demo |
 
 ## Project links
 

@@ -126,6 +126,8 @@ class PlanOut(BaseModel):
     summary: str
     reply: str
     cited_figures: list[CitedFigure]
+    # Set by GET /api/plans/latest when a bank sync or goal change since this plan matters.
+    pending_update: str | None = None
 
 
 class PlanResponse(BaseModel):

@@ -820,6 +820,17 @@
             "title": "Month",
             "type": "string"
           },
+          "pending_update": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pending Update"
+          },
           "plan_id": {
             "format": "uuid",
             "title": "Plan Id",

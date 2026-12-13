@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import Annotated
 from uuid import UUID
@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.db import get_session
 from app.dependencies import get_current_user_id
 from app.models import Goal
+from app.planning.replan import context_before_event, flag_if_material
 
 router = APIRouter(prefix="/api/goals", tags=["goals"])
 
@@ -34,8 +35,13 @@ class GoalOut(BaseModel):
 
 @router.post("", status_code=status.HTTP_201_CREATED)
 async def create_goal(body: GoalCreate, user_id: CurrentUserId, session: Session) -> GoalOut:
+    today = datetime.now(UTC).date()
+    before = await context_before_event(session, user_id, today)
     goal = Goal(user_id=user_id, status="active", **body.model_dump())
     session.add(goal)
+    await session.flush()
+    if before is not None:
+        await flag_if_material(session, user_id, before, today)
     await session.commit()
     return _goal_out(goal)
 
@@ -53,7 +59,12 @@ async def delete_goal(goal_id: UUID, user_id: CurrentUserId, session: Session) -
     goal = await session.get(Goal, goal_id)
     if goal is None or goal.user_id != user_id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Goal not found")
+    today = datetime.now(UTC).date()
+    before = await context_before_event(session, user_id, today)
     await session.delete(goal)
+    await session.flush()
+    if before is not None:
+        await flag_if_material(session, user_id, before, today)
     await session.commit()
 
 

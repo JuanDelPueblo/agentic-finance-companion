@@ -85,6 +85,7 @@ export function Plan({ api }: { api: Api }) {
       {!generated && <RequestStatus {...result} label="Loading your latest plan…" />}
       {result.data === null && !plan && <p className="empty-state live-section">You don’t have a plan yet.</p>}
       {generated?.updated === false && !questions && <p className="empty-state live-section" role="status">{generated.problem}{plan && ' Showing your last plan.'}</p>}
+      {plan?.pending_update && !generated && <p className="empty-state live-section" role="status">Your finances changed since this plan. {plan.pending_update} Generate a new plan to update it.</p>}
       {questions && <form className="editor live-section" onSubmit={answer} key={questions.context_hash}>
         <h2>Before we make your plan</h2>
         <p className="fine-print">Your bank data doesn’t show everything the plan needs. Answer in US dollars, and enter 0 if none.</p>
