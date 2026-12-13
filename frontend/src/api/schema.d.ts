@@ -247,6 +247,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/plans/clarifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer Clarifications
+         * @description Save answers for the context that produced the questions.
+         *
+         *     Retry POST /api/plans after the answers have been saved.
+         */
+        post: operations["answer_clarifications_api_plans_clarifications_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/plans/latest": {
         parameters: {
             query?: never;
@@ -347,6 +369,65 @@ export interface components {
              * @description The value exactly as it appears at that path.
              */
             value: string;
+        };
+        /**
+         * ClarificationAnswersRequest
+         * @description Receive answers for a particular planning date.
+         *     The nested ConfirmedAnswers schema validates each supplied amount.
+         */
+        ClarificationAnswersRequest: {
+            answers: components["schemas"]["ConfirmedAnswers"];
+            /**
+             * As Of Date
+             * Format: date
+             */
+            as_of_date: string;
+            /** Context Hash */
+            context_hash: string;
+            /** Note */
+            note?: string | null;
+        };
+        /**
+         * ClarificationQuestion
+         * @description Pairs one missing field with a user-facing question from the model's reply.
+         */
+        ClarificationQuestion: {
+            /**
+             * Field
+             * @enum {string}
+             */
+            field: "remaining_income" | "remaining_essential_bills" | "available_cash";
+            /** Question */
+            question: string;
+        };
+        /**
+         * ClarificationRequired
+         * @description Questions plus the dated snapshot that the answers must refer to.
+         */
+        ClarificationRequired: {
+            /**
+             * As Of Date
+             * Format: date
+             */
+            as_of_date: string;
+            /** Context Hash */
+            context_hash: string;
+            /** Questions */
+            questions: components["schemas"]["ClarificationQuestion"][];
+        };
+        /**
+         * ConfirmedAnswers
+         * @description Store user-confirmed amounts for clarification.
+         *     None means unanswered and "0.00" means the user confirmed zero.
+         *     Validate amounts before they enter the planning flow.
+         */
+        ConfirmedAnswers: {
+            /** Available Cash */
+            available_cash: string | null;
+            /** Remaining Essential Bills */
+            remaining_essential_bills: string | null;
+            /** Remaining Income */
+            remaining_income: string | null;
         };
         /** CreditBalanceOwedForCurrency */
         CreditBalanceOwedForCurrency: {
@@ -547,7 +628,8 @@ export interface components {
         };
         /** PlanResponse */
         PlanResponse: {
-            plan: components["schemas"]["PlanOut"];
+            clarification?: components["schemas"]["ClarificationRequired"] | null;
+            plan: components["schemas"]["PlanOut"] | null;
             /** Problem */
             problem: string | null;
             /** Updated */
@@ -1001,6 +1083,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlanResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    answer_clarifications_api_plans_clarifications_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClarificationAnswersRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfirmedAnswers"];
                 };
             };
             /** @description Validation Error */
