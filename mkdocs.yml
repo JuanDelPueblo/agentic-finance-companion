@@ -2,7 +2,6 @@ site_name: Agentic Finance Companion
 nav:
   - Overview: index.md
   - Setup: setup.md
-  - User acceptance test: user-acceptance.md
   - Development: development.md
   - Architecture: architecture.md
   - Reference: reference.md
