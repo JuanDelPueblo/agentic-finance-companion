@@ -15,18 +15,18 @@ Capstone project, University of Puerto Rico at Mayagüez, Fall 2026.
 
 ## Current state
 
-Preliminary frontend prototype implemented. The prototype uses synthetic financial data to exercise onboarding, income and recurring expense entry, financial plan creation and comparison, and dashboard navigation.
-
-The backend works end to end on Plaid Sandbox data.
+The app works end to end on Plaid Sandbox, Plaid's test environment with fake banks. A user signs in, links a Sandbox bank, answers the planner's questions, and gets a checked plan. When a bank update or a goal change affects the plan, the app tells the user and offers to make a new one.
 
 | Part | State |
 |---|---|
-| Accounts and sign-in | Email registration and login. The API issues a JWT access token. |
-| Bank data | Plaid account linking, cursor-based transaction sync, and webhooks. |
-| Financial state | Six calculations from stored data: available cash, credit balance owed, monthly income, spending, net cash flow, and spending by category. |
-| LLM adapter | Structured replies from Anthropic or OpenAI, validated against a schema, with up to two retries. |
-| Plan generation and validation | Not started. |
-| Web interface | Clickable prototype of the onboarding, plan, and dashboard screens, with synthetic data. Not yet connected to the API. |
+| Accounts and sign-in | Done: Clerk handles sign-in, and the backend verifies each session token |
+| Plaid linking, transaction sync, and webhooks | Done on Plaid Sandbox |
+| Financial-state calculations | Done: six endpoints under `/api/financial-state` |
+| LLM adapter | Done: Anthropic and OpenAI, with replies checked against a schema |
+| Plan generation and validation | Done: `POST /api/plans`, checked by a deterministic validator |
+| Missing-context questions | Done: the planner asks for missing monthly totals before it plans |
+| Replanning after events | Done: a bank sync or goal change that matters flags the plan for an update |
+| Web interface | Done: connected to the API at <https://agf.uncoil.ing>, with a demo |
 
 Compose runs the frontend, API, PostgreSQL, and a worker that waits for shutdown.
 Alembic manages the database schema. Job processing is planned for later.
