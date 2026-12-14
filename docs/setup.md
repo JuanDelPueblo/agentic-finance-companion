@@ -1,145 +1,206 @@
 # Setup
 
-## Run in containers
+This guide runs the whole app on your computer: the database, the API, and the web app.
+Part 1 starts the app with its demo. Part 2 adds sign-in, a Plaid Sandbox bank, and plan
+generation.
 
-With Docker Compose or Podman Compose installed, run from the repository root.
+## Prerequisites
 
-```sh
-docker compose up --build -d   # or: podman compose up --build -d
-```
+- [Docker](https://docs.docker.com/get-docker/) with Compose, or
+  [Podman](https://podman.io/docs/installation) with `podman compose`. The commands below
+  use `docker`. With Podman, replace `docker` with `podman`.
+- [Git](https://git-scm.com/downloads), to download the code.
+- For Part 2 only:
+    - free accounts at [Clerk](https://clerk.com) for sign-in and
+      [Plaid](https://dashboard.plaid.com/signup) for bank data;
+    - an API key from [Anthropic](https://platform.claude.com) or
+      [OpenAI](https://platform.openai.com) for plan drafts, which are billed by usage;
+    - a public HTTPS address that forwards to your computer, such as an HTTPS tunnel you
+      control. Plaid sends its updates there.
 
-Open [localhost:5173](http://localhost:5173). The page reads **Backend: ok** when the
-API can reach PostgreSQL. The API reference is at [localhost:8000/docs](http://localhost:8000/docs).
-The worker starts alongside the API and waits for shutdown.
+## Part 1: Run the app and its demo
 
-Stop the stack with `docker compose down` or `podman compose down`.
+1. Download the code and open its folder.
 
-## Run on the host
+    ```sh
+    git clone https://github.com/JuanDelPueblo/agentic-finance-companion.git
+    cd agentic-finance-companion
+    ```
 
-To run the API and frontend on the host, install [uv](https://docs.astral.sh/uv/)
-and Node.js 24. Start PostgreSQL from the repository root.
-
-```sh
-docker compose up -d db   # or: podman compose up -d db
-cd backend
-uv sync --locked
-uv run uvicorn app.main:app --reload
-```
-
-In a second terminal, start the frontend from the repository root.
-
-```sh
-cd frontend
-npm ci
-npm run dev
-```
-
-## Local settings
-
-Copy `.env.example` to `.env` if you want to override the PostgreSQL defaults.
-Compose builds the container connection URL from the `POSTGRES_*` settings.
-When running the API on the host, update `DATABASE_URL` to match any changes to
-the database credentials or published port.
-
-## Clerk authentication
-
-Use the same Clerk application for the browser and the API.
-
-- Set `CLERK_JWT_KEY` to the Clerk JWT verification public key and `CLERK_ISSUER` to the session token issuer in the root `.env`. Set `CLERK_AUTHORIZED_PARTIES` to a JSON array containing the exact frontend origins, such as `["http://localhost:5173"]`.
-- When using Compose, set `VITE_CLERK_PUBLISHABLE_KEY` in the root `.env`. When running Vite on the host, set it in `frontend/.env.local` instead. Restart the relevant services after changing these settings.
-- For the CI-built frontend image, set the repository's `VITE_CLERK_PUBLISHABLE_KEY` Actions variable before publishing. Configure the deployed origin in the API's `CLERK_AUTHORIZED_PARTIES`.
-
-The publishable key is embedded in the frontend bundle. The Demo remains available without Clerk configuration. See the [Clerk React quickstart](https://clerk.com/docs/react/getting-started/quickstart).
-
-## Plaid Sandbox
-
-The frontend uses Plaid Sandbox, which provides fake banks and transactions.
-
-1. Copy `.env.example` to `.env`. Fill in `PLAID_CLIENT_ID` and `PLAID_SANDBOX_SECRET` from the [Plaid dashboard](https://dashboard.plaid.com/developers/keys). Generate `TOKEN_ENCRYPTION_KEY` using the command in the example file. Configure Clerk as described above.
-2. Set `ANTHROPIC_API_KEY` for plan generation, or set `LLM_PROVIDER=openai` and `OPENAI_API_KEY`.
-3. Set `PLAID_WEBHOOK_URL` to a public HTTPS URL that forwards to the backend's `POST /api/plaid/webhook` route. Configure it before linking a bank so Plaid can notify the API when history is ready. For testing on your computer, forward that route through an HTTPS tunnel you control.
-4. Start the stack and apply migrations from the repository root.
+2. Start the four services: the database (`db`), the API (`backend`), the background
+   worker (`worker`), and the web app (`frontend`). The worker is a placeholder that waits
+   for future background jobs.
 
     ```sh
     docker compose up --build -d
+    ```
+
+3. Check that all four services are running.
+
+    ```sh
+    docker compose ps
+    ```
+
+    The list shows `db`, `backend`, `worker`, and `frontend`, each with a status of `Up`
+    or `running`.
+
+4. Create the database tables.
+
+    ```sh
     docker compose exec backend uv run alembic upgrade head
     ```
 
-5. Open [localhost:5173](http://localhost:5173), choose **Signup**, and create a local test account. Choose **Connect bank** from Home or Profile. In Plaid Link, select **First Platypus Bank** and enter the Sandbox credentials `user_good` and `pass_good`. See [Plaid Sandbox](https://plaid.com/docs/sandbox/).
-6. Open **History** to see imported activity. Open **Plan** and choose **Generate plan**. If Plaid is still importing transaction history, wait for the webhook delivery and retry. See [Plaid Transactions webhooks](https://plaid.com/docs/transactions/webhooks/).
+    You'll see lines that start with `INFO  [alembic.runtime.migration] Running upgrade`.
 
-To seed the database from the command line, run `uv run python scripts/plaid_sandbox_link.py` from `backend/` after applying migrations. The script uses its own local test user.
+5. Check that the API can reach the database.
 
-## Plaid endpoints
+    ```sh
+    curl http://localhost:8000/api/health
+    ```
 
-Plaid Link is the window where a user signs in to their bank. The frontend opens it with
-a link token, and the backend then saves the bank connection.
+    You'll see `{"status":"ok","database":{"connected":true}}`.
 
-| Endpoint | What it does |
-|---|---|
-| `POST /api/plaid/link-token` | Creates a link token. To reconnect a broken bank connection, send its `item_id`. |
-| `POST /api/plaid/exchange` | Saves the bank connection from Plaid Link and imports its accounts and transactions. |
-| `POST /api/plaid/webhook` | Receives updates from Plaid. Imports new transactions and records connections that need a new sign-in. Rejects with 401 any request without a valid Plaid signature (the `Plaid-Verification` header) made in the last 5 minutes for that exact body. |
+6. Open <http://localhost:5173> in a browser. The footer reads
+   **Backend: ok. Database: connected.** Choose **Try the demo** to walk through the app
+   with synthetic data. The demo needs no account and no settings.
 
-## Plans and goals
+The API reference is at <http://localhost:8000/docs>. To stop the app, run
+`docker compose down`. Your data stays in a Docker volume until you run
+`docker compose down -v`.
 
-A plan covers the current month. The backend computes the user's finances, the LLM
-proposes how to split the month's money, and the backend checks the proposal before the
-user sees it.
+## Part 2: Sign in, link a Sandbox bank, and make a plan
 
-| Endpoint | What it does |
-|---|---|
-| `POST /api/plans` | Makes a plan for the current month. Optional body: `{"note": "..."}`, the user's request in their own words (up to 500 characters). Needs `ANTHROPIC_API_KEY` (or `OPENAI_API_KEY` with `LLM_PROVIDER=openai`). |
-| `GET /api/plans/latest` | Returns the user's most recent plan. |
-| `POST /api/goals` | Adds a savings goal: a name, a target amount, and an optional target date. |
-| `GET /api/goals` | Lists the user's goals. |
-| `DELETE /api/goals/{goal_id}` | Removes a goal. |
+The settings in this part go in a file named `.env` in the repository root. Compose
+reads it when the services start. The `.env` file holds secrets, so never commit it.
 
-How a plan is made (`backend/app/planning/`):
+1. Create the settings file from the example.
 
-1. The endpoint returns 409 and makes no plan in three cases: the user has no bank
-   connection, a connection needs to be repaired or linked again, or Plaid is still
-   delivering a connection's transaction history. The frontend shows the 409 message
-   (`detail`) next to a "Try generating again" button. Plaid delivers about 30 days
-   first and the full history within minutes. Each sync stores Plaid's status in
-   `plaid_items.history_status`, and the planner waits for `HISTORICAL_UPDATE_COMPLETE`.
+    ```sh
+    cp .env.example .env
+    ```
 
-2. `context.py` builds what the LLM sees from the financial-state engine. It uses only
-   USD amounts and never includes account IDs or tokens. It has:
-    - available cash and credit owed;
-    - income, spending, and spending by category for the last 3 complete months;
-    - the user's goals.
+2. Set up sign-in. In the [Clerk dashboard](https://dashboard.clerk.com), create an
+   application, then copy three values into `.env`:
 
-    It also computes:
-    - **expected income:** the lowest of those 3 months, so aid that arrives once a semester
-      isn't counted again in later months;
-    - **essential minimums:** last month's loan payments and rent and utilities;
-    - **runway:** how many months available cash covers those essentials;
-    - **shortfall:** how much those essentials exceed expected income plus cash, if they do.
+    - `VITE_CLERK_PUBLISHABLE_KEY`: the publishable key, which starts with `pk_test_`.
+    - `CLERK_JWT_KEY`: the JWT public key from the API keys page. Paste it as one line,
+      with each line break written as `\n`.
+    - `CLERK_ISSUER`: the Frontend API URL, such as `https://your-app.clerk.accounts.dev`.
 
-    The backend saves this context and its SHA-256 hash in `financial_states`.
+    Leave `CLERK_AUTHORIZED_PARTIES='["http://localhost:5173"]'` as it is. It lists the web
+    addresses that may send session tokens to the API.
 
-3. The LLM replies with a `PlanProposal` (`schemas.py`):
-    - funding, split between income and cash;
-    - one allocation per category, each with a short reason;
-    - a summary that starts with how much the user can spend this month;
-    - a reply to the user's note, or `""` when there is no note;
-    - the context figures the text cites.
+3. Set up Plaid. In the [Plaid dashboard](https://dashboard.plaid.com/developers/keys),
+   copy your client ID into `PLAID_CLIENT_ID` and your Sandbox secret into
+   `PLAID_SANDBOX_SECRET`.
 
-4. `validator.py` checks the proposal:
-    - the funding fits expected income and available cash;
-    - the allocations add up to the funding;
-    - categories and goals exist;
-    - essentials aren't cut below last month. If there is a shortfall, the plan must instead
-      spend all the money on essentials and cite the shortfall;
-    - every `$` amount in the summary, the reply, and each allocation's reason is in the
-      plan or cited from the context;
-    - the reply is empty when there is no note.
+4. Set `PLAID_WEBHOOK_URL` to your public HTTPS address followed by
+   `/api/plaid/webhook`. Plaid calls this address to report new transactions and to say
+   when a bank's full transaction history is ready. The planner waits for the full
+   history, so plan generation needs this setting.
 
-    If anything fails, the LLM is asked again with the problems listed, up to twice.
+5. Create the key that encrypts Plaid access tokens in the database.
 
-5. A plan that passes is saved with status `presented`. Each reply that failed a check is
-   saved with status `rejected`, so retries can be counted. Every saved plan has a
-   `plan_validations` row with its violations. If
-   no plan passes, or the LLM can't be reached, the endpoint returns the last valid plan
-   with `updated: false` and the reason. If there is no earlier plan, it returns 503.
+    ```sh
+    docker compose exec backend uv run python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+    ```
+
+    The command prints a 44-character key that ends in `=`. Put it in
+    `TOKEN_ENCRYPTION_KEY`.
+
+6. Set up plan drafts. Put an Anthropic API key in `ANTHROPIC_API_KEY`. To use OpenAI
+   instead, set `LLM_PROVIDER=openai` and put the key in `OPENAI_API_KEY`.
+
+7. Restart the services so they read the new settings.
+
+    ```sh
+    docker compose up -d --force-recreate
+    ```
+
+8. Open <http://localhost:5173> and choose **Signup**. Create an account in the Clerk
+   window. You'll land on **Home** with the prompt **Start here: connect your bank**.
+
+9. Choose **Connect your bank**, then **Connect with Plaid**. In Plaid Link, choose
+   **First Platypus Bank** and enter the username `user_good` and the password
+   `pass_good`. You'll see **Bank linked.** with the bank's name.
+
+10. Choose **View balances**. **Home** shows the Sandbox balances, marked
+    **Test data from Plaid Sandbox, not real money.**
+
+11. Open **Plan** and choose **Generate plan**. If the planner needs more information,
+    the screen shows **Before we make your plan** with up to three questions about this
+    month. Answer them and choose **Submit answers**. The plan appears after
+    **Building and checking your plan…**.
+
+To link a Sandbox bank from the command line instead of the browser, run
+`uv run python scripts/plaid_sandbox_link.py` from `backend/` after step 7. The script
+uses its own local test user.
+
+## Run on the host instead of in containers
+
+This setup runs the API and the web app directly on your computer, which restarts them
+faster after a change. It needs [uv](https://docs.astral.sh/uv/) and Node.js 24.
+
+1. Start only the database.
+
+    ```sh
+    docker compose up -d db
+    ```
+
+2. In one terminal, install the backend's packages, create the tables, and start the API.
+
+    ```sh
+    cd backend
+    uv sync --locked
+    uv run alembic upgrade head
+    uv run uvicorn app.main:app --reload
+    ```
+
+    You'll see `Uvicorn running on http://127.0.0.1:8000`.
+
+3. In a second terminal, start the web app from the repository root.
+
+    ```sh
+    cd frontend
+    npm ci
+    npm run dev
+    ```
+
+    You'll see `Local:   http://localhost:5173/`.
+
+On the host, the API reads `DATABASE_URL` from `.env`. If you changed the database
+password or port, update `DATABASE_URL` to match. The web app reads
+`VITE_CLERK_PUBLISHABLE_KEY` from `frontend/.env.local`, not from the root `.env`.
+
+## Troubleshooting
+
+**The footer reads "Cannot reach the backend. Check that it is running."**
+The API container isn't running or is still starting. Run `docker compose logs backend`
+and look for the last error. If the error is about a missing package, rebuild with
+`docker compose up --build -d`.
+
+**The footer reads "Database: not connected."**
+The API can't reach PostgreSQL. Run `docker compose ps` and check that `db` is running.
+If you changed `POSTGRES_PASSWORD` after the first start, the database volume still has
+the old password. Run `docker compose down -v` to delete the volume, then start again
+from Part 1, step 2.
+
+**Signing in works, but every page shows an error.**
+The API rejected the session token. Check that `CLERK_JWT_KEY` and `CLERK_ISSUER` come
+from the same Clerk application as `VITE_CLERK_PUBLISHABLE_KEY`, and that
+`CLERK_AUTHORIZED_PARTIES` contains the exact address in your browser's address bar.
+
+**Generate plan shows "Your bank history is still loading. Try again in a minute."**
+Plaid sends the first 30 days of transactions right away and the full history within
+minutes. The app learns that the history is complete only through the webhook. Check that
+`PLAID_WEBHOOK_URL` reaches your computer, then try again.
+
+**Generate plan shows "The assistant is unavailable right now."**
+The API couldn't reach the LLM provider. Check that the API key for the provider named in
+`LLM_PROVIDER` is set, then restart with `docker compose up -d --force-recreate`.
+
+## Next steps
+
+- To change the code, run the tests, or regenerate the API contract, read the
+  [development guide](development.md).
+- To use the hosted app instead, open <https://agf.uncoil.ing>.
