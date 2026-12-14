@@ -1,8 +1,10 @@
 # Development
 
-This guide explains how the backend is organized, how to run the checks, and how a change
-reaches the hosted app. It assumes you have the app running as described in the
-[setup guide](setup.md).
+This guide covers the day-to-day work on the code: running the checks, keeping the API
+contract in sync, running the evaluations, and how a change reaches the hosted app. It
+assumes you have the app running as described in the [setup guide](setup.md). For how the
+backend is built, read the [architecture](architecture.md). For endpoints, settings, and CI
+jobs, read the [reference](reference.md).
 
 ## Checks
 
@@ -66,125 +68,6 @@ After you change a schema or a route:
 CI fails if the committed files are out of date or if the frontend no longer type-checks
 against them. While the backend runs, you can browse and try the API at
 <http://localhost:8000/docs>.
-
-## Bank connections
-
-Plaid Link is the window where a user signs in to their bank. The frontend opens it with a
-link token, and the backend then saves the bank connection. The backend reads transactions
-with Plaid's `/transactions/sync` endpoint, which returns only the changes since a saved
-cursor. Repeating a sync therefore never duplicates transactions, which polling by date
-range could.
-
-| Endpoint | What it does |
-|---|---|
-| `POST /api/plaid/link-token` | Creates a link token. To repair a broken bank connection, send its `item_id`. |
-| `POST /api/plaid/exchange` | Saves the bank connection from Plaid Link and imports its accounts and transactions. |
-| `POST /api/plaid/webhook` | Receives updates from Plaid, imports new transactions, and records connections that need the user to sign in again. It rejects with 401 any request without a valid Plaid signature (the `Plaid-Verification` header) made in the last 5 minutes for that exact body. |
-
-Each sync stores Plaid's history status in `plaid_items.history_status`. Plaid delivers
-about 30 days first and the full history within minutes, and the planner waits for the
-status `HISTORICAL_UPDATE_COMPLETE`.
-
-## Plans and goals
-
-A plan covers the current month. The backend computes the user's finances, an LLM
-proposes how to split the month's money, and the backend checks the proposal before the
-user sees it. The LLM never computes a figure itself, because LLMs don't guarantee exact
-or repeatable arithmetic. The code is in `backend/app/planning/`.
-
-| Endpoint | What it does |
-|---|---|
-| `POST /api/plans` | Makes a plan for the current month, or returns questions first. Optional body: `{"note": "..."}`, the user's request in their own words (up to 500 characters). |
-| `POST /api/plans/clarifications` | Saves the user's answers to the planner's questions. It doesn't make a plan. |
-| `GET /api/plans/latest` | Returns the user's most recent plan, with `pending_update` set when the plan needs an update. |
-| `POST /api/goals` | Adds a savings goal: a name, a target amount, and an optional target date. |
-| `GET /api/goals` | Lists the user's goals. |
-| `DELETE /api/goals/{goal_id}` | Removes a goal. |
-
-### How a plan is made
-
-1. **Bank readiness.** `POST /api/plans` returns 409 and makes no plan when the user has no
-   bank connection, when a connection needs to be repaired or linked again, or when Plaid
-   is still delivering a connection's history. The frontend shows the message (`detail`)
-   next to a **Try generating again** button.
-
-2. **Missing context.** Bank data can't show income that hasn't arrived, bills that
-   haven't been paid, or cash held elsewhere. A detector, which is an LLM call with a
-   fixed schema, decides whether any of three totals for the rest of the month is
-   uncertain: income still expected (`remaining_income`), essential bills still unpaid
-   (`remaining_essential_bills`), and cash usable now (`available_cash`). If one is, the
-   response has `updated: false` and a `clarification` object with the questions, the
-   planning date, and a hash of the financial context. No plan is made yet.
-
-    The frontend sends the answers to `POST /api/plans/clarifications` with that date and
-    hash, then calls `POST /api/plans` again. The answers expire when the date changes or
-    when new bank data changes the hash, and a stale submission returns 409. A detector
-    failure returns 503, so the planner never skips the questions. The full rules are in
-    `backend/evals/missing_context/README.md`.
-
-3. **Context.** `context.py` builds what the LLM sees from the financial-state engine. It
-   uses only USD amounts and never includes account IDs or tokens. It has:
-    - available cash and credit owed;
-    - income, spending, and spending by category for the last 3 complete months;
-    - the user's goals.
-
-    It also computes:
-    - **expected income:** the lowest of those 3 months, so aid that arrives once a semester
-      isn't counted again in later months;
-    - **essential minimums:** last month's loan payments and rent and utilities;
-    - **runway:** how many months available cash covers those essentials;
-    - **estimated shortfall:** how much the essentials left this month exceed the income
-      and cash left, using estimates where the user gave no answer;
-    - **shortfall:** the same gap, set only when the user has confirmed all three totals.
-
-    A confirmed answer replaces its estimate: confirmed income replaces expected income,
-    confirmed bills replace the essential minimums, and confirmed cash replaces the linked
-    cash. The backend saves this context and its SHA-256 hash in `financial_states`.
-
-4. **Proposal.** The LLM replies with a `PlanProposal` (`schemas.py`):
-    - funding, split between income and cash;
-    - one allocation per category, each with a short reason;
-    - a summary that starts with how much the user can spend this month;
-    - a reply to the user's note, or `""` when there is no note;
-    - the context figures the text cites.
-
-5. **Validation.** `validator.py` checks the proposal:
-    - the funding fits expected income and available cash;
-    - the allocations add up to the funding;
-    - categories and goals exist;
-    - essentials aren't cut below last month. If there is a shortfall, the plan must instead
-      spend all the money on essentials and cite the shortfall;
-    - every `$` amount in the summary, the reply, and each allocation's reason is in the
-      plan or cited from the context;
-    - the reply is empty when there is no note.
-
-    If anything fails, the LLM is asked again with the problems listed, up to twice.
-
-6. **Saving.** A plan that passes is saved with status `presented`. Each reply that failed
-   a check is saved with status `rejected`, so retries can be counted. Every saved plan has
-   a `plan_validations` row with its violations. If no plan passes, or the LLM can't be
-   reached, the endpoint returns the last valid plan with `updated: false` and the reason.
-   If there is no earlier plan, it returns 503.
-
-### Flagging a plan after a change
-
-After a Plaid sync and after a goal is added or removed, `replan.py` decides whether the
-change matters to the latest plan. It compares the money left after the plan's remaining
-spending just before and just after the change. That amount is cash plus expected income,
-less what each planned category hasn't spent yet, so planned activity such as paying the
-budgeted rent leaves it unchanged. The change matters when:
-
-- the plan is for an earlier month;
-- the goals changed;
-- the money left moved by at least USD 50.00 or 10% of the plan's spending without
-  savings, whichever is larger.
-
-A change that matters saves its reason in `user_context` with the key
-`pending_plan_update`. `GET /api/plans/latest` returns the reason as `pending_update`
-until the user makes a new plan, and the Plan screen asks the user to make one. The
-backend doesn't make the new plan itself, because a new transaction usually makes the
-user's earlier answers stale, so the user has to answer the questions again first. The
-rule, its known limits, and its evaluation are in `backend/evals/replanning/README.md`.
 
 ## Evaluations
 

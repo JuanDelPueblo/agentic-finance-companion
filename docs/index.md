@@ -6,7 +6,9 @@ asks for what the bank data can't show, and has a large language model (LLM) dra
 that the backend checks before showing it.
 
 To run the app on your computer, follow the [setup guide](setup.md). To change the code,
-read the [development guide](development.md). The hosted app is at
+read the [development guide](development.md). The [architecture](architecture.md) page
+explains how the backend is built, and the [reference](reference.md) lists its endpoints,
+calculation rules, settings, and CI jobs. The hosted app is at
 <https://agf.uncoil.ing>, and its demo needs no account.
 
 ## Current state

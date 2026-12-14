@@ -3,3 +3,5 @@ nav:
   - Overview: index.md
   - Setup: setup.md
   - Development: development.md
+  - Architecture: architecture.md
+  - Reference: reference.md
