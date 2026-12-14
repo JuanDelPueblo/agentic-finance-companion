@@ -49,6 +49,8 @@ service, issues the session tokens that the backend checks on each request.
 
 ## Project links
 
+- [Final presentation](https://docs.google.com/presentation/d/1sQaMF1635XRoz4qmuzOsa5IsOEOqYfVEeLfO0OEVCBc/edit?usp=sharing)
+- [Elevator pitch video](https://youtu.be/dfloRoDQzWY)
 - [Source code](https://github.com/JuanDelPueblo/agentic-finance-companion)
 - [Test runs](https://github.com/JuanDelPueblo/agentic-finance-companion/actions/workflows/ci.yml)
 
